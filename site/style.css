@@ -1347,7 +1347,7 @@ main {
 footer {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 28px clamp(16px, 4vw, 32px) 52px;
+  padding: 28px clamp(16px, 4vw, 32px) 40px;
   border-top: 1px solid var(--line);
   text-align: center;
   color: var(--muted);
@@ -1359,12 +1359,6 @@ footer {
   justify-content: center;
   gap: 8px 12px;
   font-size: 0.92rem;
-  margin-bottom: 14px;
-}
-
-footer .small {
-  max-width: 46rem;
-  margin: 0 auto;
 }
 
 /* Responsive */
