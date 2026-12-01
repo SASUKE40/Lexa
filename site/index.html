@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lexa: a small Grammarly alternative for macOS</title>
-  <meta name="description" content="Select text in an app and press Option-Command-G. Lexa corrects the text and shows the changes. Use a free LLM, a local model, or your ChatGPT or Claude subscription.">
+  <meta name="description" content="Select text in an app. Press Option-Command-G. Lexa corrects the text and shows each change. Use a free API, a local model, or your ChatGPT or Claude plan.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#0b0d18" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f5f6fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#070911" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f6fc" media="(prefers-color-scheme: light)">
   <script>
-    // Apply the saved appearance before the page draws, so there is no flash.
     try {
       const theme = localStorage.getItem("theme");
-      if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      if (theme === "light" || theme === "dark") {
+        document.documentElement.dataset.theme = theme;
+      }
     } catch {}
   </script>
   <link rel="icon" type="image/png" href="assets/favicon.png">
@@ -21,141 +22,524 @@
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="Lexa: a small Grammarly alternative for macOS">
-  <meta property="og:description" content="Select text. Press ⌥⌘G. Lexa corrects the text and shows the changes.">
+  <meta property="og:description" content="Select text. Press ⌥⌘G. Lexa corrects the text and shows each change.">
   <meta property="og:url" content="https://edward40.com/Lexa/">
   <meta property="og:image" content="https://edward40.com/Lexa/assets/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
-  <div class="glow" aria-hidden="true"></div>
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+    <div class="ambient-grid"></div>
+  </div>
 
-  <header class="nav">
-    <a class="brand" href="#top" aria-label="Lexa home">
-      <img src="assets/icon.png" alt="" width="32" height="32">
-      <span>Lexa</span>
-    </a>
-    <nav>
-      <a href="#functions">Functions</a>
-      <a href="#providers">Providers</a>
-      <a href="https://github.com/SASUKE40/Lexa">GitHub</a>
-      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Appearance: automatic" title="Appearance: automatic"></button>
-      <a class="button small" href="https://github.com/SASUKE40/Lexa/releases/latest">Download</a>
-    </nav>
+  <header class="header-wrap">
+    <div class="nav glass-nav">
+      <a class="brand" href="#top" aria-label="Lexa home">
+        <img src="assets/icon.png" alt="" width="28" height="28">
+        <span>Lexa</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#preview">Preview</a>
+        <a href="#functions">Functions</a>
+        <a href="#providers">Providers</a>
+        <a href="https://github.com/SASUKE40/Lexa">GitHub</a>
+      </nav>
+
+      <div class="nav-controls">
+        <div class="theme-segmented" role="group" aria-label="Appearance">
+          <button type="button" class="theme-btn" data-theme-value="auto" aria-label="Automatic appearance" title="Automatic appearance" aria-pressed="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>
+            </svg>
+          </button>
+          <button type="button" class="theme-btn" data-theme-value="light" aria-label="Light appearance" title="Light appearance" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+            </svg>
+          </button>
+          <button type="button" class="theme-btn" data-theme-value="dark" aria-label="Dark appearance" title="Dark appearance" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
+            </svg>
+          </button>
+        </div>
+        <a class="button small primary download-link" href="https://github.com/SASUKE40/Lexa/releases/latest">Download</a>
+      </div>
+    </div>
   </header>
 
   <main id="top">
     <section class="hero">
-      <img class="hero-icon" src="assets/icon.png" alt="Lexa icon" width="128" height="128">
-      <h1>Better text in all apps on your Mac.</h1>
-      <p class="lead">Select text. Press <kbd>⌥⌘G</kbd>. Lexa corrects the text and shows the changes.<br>
-        Use a free LLM, a local model, or your ChatGPT or Claude subscription.</p>
+      <img class="hero-icon" src="assets/icon.png" alt="Lexa icon" width="104" height="104">
+
+      <div class="eyebrow-pill">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="version">Version 1.0.5</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span>macOS 26 or newer</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span>MIT</span>
+      </div>
+
+      <h1>Better text in all apps <span class="gradient-text">on your Mac.</span></h1>
+
+      <p class="lead">
+        Select text. Press <kbd>⌥⌘G</kbd>. Use a free API, a local model, or your ChatGPT or Claude plan.
+      </p>
+
       <div class="actions">
-        <a class="button primary" href="https://github.com/SASUKE40/Lexa/releases/latest">Download for macOS</a>
+        <a class="button primary download-link" href="https://github.com/SASUKE40/Lexa/releases/latest">
+          <svg class="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 3v9.5m0 0l-3.5-3.5M10 12.5l3.5-3.5M4 15.5h12"/>
+          </svg>
+          <span>Download for macOS</span>
+        </a>
         <div class="command" data-copy="brew install --cask sasuke40/tap/lexa">
+          <span class="prompt" aria-hidden="true">$</span>
           <code>brew install --cask sasuke40/tap/lexa</code>
-          <button type="button" class="copy" aria-label="Copy the Homebrew command">Copy</button>
+          <button type="button" class="copy" aria-label="Copy the Homebrew command">
+            <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5.5" y="5.5" width="8" height="8" rx="1.8"/>
+              <path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/>
+            </svg>
+            <span class="copy-label">Copy</span>
+          </button>
         </div>
       </div>
-      <p class="meta"><span id="version">Version 1.0.5</span> · macOS 26 or newer · Free and open source (MIT)</p>
     </section>
 
-    <section class="video glass" aria-label="Video of Lexa">
-      <video controls playsinline preload="metadata" poster="assets/poster.jpg">
-        <source src="assets/lexa.mp4" type="video/mp4">
-      </video>
-      <p class="note">The model results and usage data in the video are examples.</p>
+    <section class="video-stage" aria-label="Video of Lexa">
+      <div class="video-frame glass">
+        <div class="video-bezel">
+          <video controls playsinline preload="metadata" poster="assets/poster.jpg" width="1280" height="720">
+            <source src="assets/lexa.mp4" type="video/mp4">
+          </video>
+        </div>
+        <p class="note">The model results and usage data in the video are examples.</p>
+      </div>
     </section>
 
-    <section class="steps">
-      <h2>Three steps</h2>
-      <ol>
-        <li class="glass"><span class="num">1</span><h3>Select text</h3><p>Use Mail, Notes, Slack, a web browser, or a different app.</p></li>
-        <li class="glass"><span class="num">2</span><h3>Press <kbd>⌥⌘G</kbd></h3><p>Lexa shows the result in a small window. The changed words have colors.</p></li>
-        <li class="glass"><span class="num">3</span><h3>Press <kbd>↩</kbd></h3><p>Lexa replaces the selected text. Then Lexa puts your clipboard back.</p></li>
+    <section id="preview" class="section-block">
+      <div class="section-head">
+        <h2>See each change before you replace.</h2>
+      </div>
+
+      <div class="preview-canvas glass">
+        <div class="mac-backdrop" aria-label="Sample app window">
+          <div class="mac-titlebar">
+            <div class="traffic-lights" aria-hidden="true">
+              <span class="dot red"></span>
+              <span class="dot yellow"></span>
+              <span class="dot green"></span>
+            </div>
+            <span class="mac-app-name">Notes</span>
+            <span class="mac-titlebar-spacer" aria-hidden="true"></span>
+          </div>
+          <div class="mac-note-body">
+            <p class="mac-note-title">Release update</p>
+            <p class="mac-note-text" id="preview-source">
+              <mark class="selection-highlight" id="preview-selection">Hi team, there is a short delay on the release becuase we found a bug in the checkout page. I will send a update tommorow.</mark>
+            </p>
+          </div>
+        </div>
+
+        <div class="lexa-popup" role="region" aria-label="Lexa popup preview">
+          <div class="popup-header">
+            <div class="popup-brand">
+              <img src="assets/icon.png" alt="" width="18" height="18">
+              <span>Lexa</span>
+            </div>
+            <div class="popup-model-pill">
+              <svg class="brand-glyph google" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M8 1.2c.6 3.5 2.5 5.4 6.8 6.8-4.3 1.4-6.2 3.3-6.8 6.8-.6-3.5-2.5-5.4-6.8-6.8 4.3-1.4 6.2-3.3 6.8-6.8z"/>
+              </svg>
+              <span>OpenRouter · google/gemini-2.5-flash</span>
+            </div>
+          </div>
+
+          <div class="popup-actions" role="tablist" aria-label="Actions">
+            <button type="button" class="action-chip active" role="tab" aria-selected="true" data-action="correct">
+              <span>Correct</span>
+              <kbd>⌘1</kbd>
+            </button>
+            <button type="button" class="action-chip" role="tab" aria-selected="false" data-action="clear">
+              <span>Make Clear</span>
+              <kbd>⌘2</kbd>
+            </button>
+            <button type="button" class="action-chip" role="tab" aria-selected="false" data-action="formal">
+              <span>Formal</span>
+            </button>
+            <button type="button" class="action-chip" role="tab" aria-selected="false" data-action="short">
+              <span>Short</span>
+            </button>
+            <button type="button" class="action-chip" role="tab" aria-selected="false" data-action="translate">
+              <span>Translate</span>
+              <span class="chip-meta">ES</span>
+            </button>
+          </div>
+
+          <div class="popup-content-card" id="preview-card" aria-live="polite">
+            <div class="popup-output" id="preview-output"></div>
+            <div class="popup-usage">
+              <span class="usage-tokens" id="preview-tokens">⇄ 148 in · 34 out</span>
+              <span class="usage-cost" id="preview-cost">$0.0001</span>
+            </div>
+          </div>
+
+          <div class="popup-footer">
+            <button type="button" class="popup-btn subtle" id="preview-mode-btn" aria-pressed="true">Changes</button>
+            <div class="popup-footer-right">
+              <button type="button" class="popup-btn subtle" id="preview-copy-btn">Copy</button>
+              <button type="button" class="popup-btn subtle" id="preview-retry-btn">Try Again</button>
+              <button type="button" class="popup-btn prominent" id="preview-replace-btn">Replace</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block" id="workflow">
+      <div class="section-head">
+        <h2>Three steps.</h2>
+      </div>
+
+      <ol class="steps-grid">
+        <li class="glass step-card">
+          <span class="num">1</span>
+          <h3>Select text</h3>
+          <p>Select text in Mail, Notes, Slack, browsers, or terminals.</p>
+        </li>
+        <li class="glass step-card">
+          <span class="num">2</span>
+          <h3>Press <kbd>⌥⌘G</kbd></h3>
+          <p>Look at the colored changes in the popup.</p>
+        </li>
+        <li class="glass step-card">
+          <span class="num">3</span>
+          <h3>Press <kbd>↩</kbd></h3>
+          <p>Lexa replaces the text and keeps your clipboard.</p>
+        </li>
       </ol>
+
+      <div class="terminal-bar glass">
+        <div class="terminal-bar-copy">
+          <h3>Terminals and clipboard</h3>
+          <p>Lexa reads selections in Ghostty, Terminal, and iTerm2, or uses Use Clipboard.</p>
+        </div>
+        <div class="terminal-pills" aria-label="Terminals and clipboard">
+          <span class="pill">Ghostty</span>
+          <span class="pill">Terminal</span>
+          <span class="pill">iTerm2</span>
+          <span class="pill accent">Use Clipboard</span>
+        </div>
+      </div>
     </section>
 
-    <section id="functions">
-      <h2>Functions</h2>
+    <section id="functions" class="section-block">
+      <div class="section-head">
+        <h2>Functions</h2>
+      </div>
+
       <div class="grid four">
-        <article class="glass card">
+        <article class="glass card action-card">
           <div class="badge">⌘1</div>
           <h3>Correct</h3>
-          <p>Lexa corrects the grammar, spelling, and punctuation. It makes only the necessary changes.</p>
+          <p>Lexa corrects grammar, spelling, and punctuation.</p>
         </article>
-        <article class="glass card">
+        <article class="glass card action-card">
           <div class="badge">⌘2</div>
           <h3>Make Clear</h3>
-          <p>Lexa writes the text again in <a href="https://www.asd-ste100.org">ASD-STE100 Simplified Technical English</a>: short sentences, the active voice, and approved words.</p>
+          <p>Lexa writes again in <a href="https://www.asd-ste100.org">ASD-STE100 Simplified Technical English</a>.</p>
         </article>
-        <article class="glass card">
-          <div class="badge">Tone</div>
-          <h3>Change the tone</h3>
-          <p>Lexa changes the text to a Formal, Friendly, Short, or Confident tone.</p>
+        <article class="glass card action-card">
+          <div class="badge">4 tones</div>
+          <h3>Tone</h3>
+          <p>Lexa changes text to Formal, Friendly, Short, or Confident.</p>
         </article>
-        <article class="glass card">
-          <div class="badge">15</div>
+        <article class="glass card action-card">
+          <div class="badge">15 languages</div>
           <h3>Translate</h3>
-          <p>Lexa translates the text into one of 15 languages and keeps the format.</p>
+          <p>Lexa translates text and keeps the format.</p>
+        </article>
+      </div>
+
+      <div class="grid two bento-showcase">
+        <article class="glass card bento-card">
+          <div class="card-head">
+            <h3>Newest models first</h3>
+            <p>Lexa sorts models by release date with brand logos.</p>
+          </div>
+          <div class="mini-picker" aria-label="Model picker example">
+            <div class="mini-picker-search">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="7" cy="7" r="4.5"/>
+                <path d="M10.5 10.5L14 14" stroke-linecap="round"/>
+              </svg>
+              <span>Search models</span>
+            </div>
+            <ul class="mini-model-list">
+              <li class="selected">
+                <span class="model-id">
+                  <svg class="brand-glyph google" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2c.6 3.5 2.5 5.4 6.8 6.8-4.3 1.4-6.2 3.3-6.8 6.8-.6-3.5-2.5-5.4-6.8-6.8 4.3-1.4 6.2-3.3 6.8-6.8z"/></svg>
+                  <code>google/gemini-2.5-flash</code>
+                </span>
+                <span class="model-date">Jun 2025</span>
+              </li>
+              <li>
+                <span class="model-id">
+                  <svg class="brand-glyph anthropic" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.6 2.5h2l3.4 11h-2l-.8-2.7H8.8L8 13.5H6l3.6-11zm.1 6.4h2L10.7 5.4 9.7 8.9zM3.2 2.5h2l2.3 7.5-1.1 3.5-3.2-11z"/></svg>
+                  <code>anthropic/claude-sonnet-4</code>
+                </span>
+                <span class="model-date">May 2025</span>
+              </li>
+              <li>
+                <span class="model-id">
+                  <svg class="brand-glyph openai" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11M3.2 5.3l9.6 5.4M12.8 5.3l-9.6 5.4"/></svg>
+                  <code>openai/gpt-4.1-mini</code>
+                </span>
+                <span class="model-date">Apr 2025</span>
+              </li>
+              <li>
+                <span class="model-id">
+                  <svg class="brand-glyph meta" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.2 9.8c0-2.5 1.4-4.5 2.9-4.5 1.3 0 2.1 1.3 2.9 2.7.8-1.4 1.6-2.7 2.9-2.7 1.5 0 2.9 2 2.9 4.5 0 1.3-.7 2.1-1.6 2.1-1.1 0-2-1.2-3.2-3.2-1.2 2-2.1 3.2-3.2 3.2-.9 0-1.6-.8-1.6-2.1z"/></svg>
+                  <code>meta-llama/llama-4-maverick</code>
+                </span>
+                <span class="model-date">Apr 2025</span>
+              </li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="glass card bento-card">
+          <div class="card-head">
+            <h3>Tokens and cost</h3>
+            <p>Lexa shows usage in the popup, menu bar, and Settings.</p>
+          </div>
+          <div class="mini-usage" aria-label="Usage metrics example">
+            <div class="usage-tiles">
+              <div class="usage-tile">
+                <span class="usage-label">Today</span>
+                <strong class="usage-value">$0.02</strong>
+                <span class="usage-sub">18.4k tokens · 24 requests</span>
+              </div>
+              <div class="usage-tile">
+                <span class="usage-label">All Time</span>
+                <strong class="usage-value">$0.48</strong>
+                <span class="usage-sub">412k tokens · 530 requests</span>
+              </div>
+            </div>
+            <div class="usage-rows">
+              <div class="usage-provider-row">
+                <span class="model-id">
+                  <svg class="brand-glyph openrouter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.8"/><circle cx="12.5" cy="4" r="1.8"/><circle cx="12.5" cy="12" r="1.8"/><path d="M5.2 7.2L10.8 4.8M5.2 8.8l5.6 2.4"/></svg>
+                  <span>OpenRouter</span>
+                </span>
+                <span class="usage-row-meta">310k in · 102k out · $0.48</span>
+              </div>
+              <div class="usage-provider-row">
+                <span class="model-id">
+                  <svg class="brand-glyph google" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2c.6 3.5 2.5 5.4 6.8 6.8-4.3 1.4-6.2 3.3-6.8 6.8-.6-3.5-2.5-5.4-6.8-6.8 4.3-1.4 6.2-3.3 6.8-6.8z"/></svg>
+                  <span>Google Gemini</span>
+                </span>
+                <span class="usage-row-meta">98k in · 28k out · Free</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="grid three craft-grid">
+        <article class="glass card compact-card">
+          <div class="icon-chip" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg>
+          </div>
+          <h3>Private local keys</h3>
+          <p>Lexa keeps API keys in a private <code>0600</code> file with no password prompt.</p>
+        </article>
+        <article class="glass card compact-card">
+          <div class="icon-chip" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="11" rx="2.5"/><path d="M3 8h14M7 18h6"/></svg>
+          </div>
+          <h3>Native macOS 26</h3>
+          <p>Lexa uses Liquid Glass in the menu bar with no Dock icon.</p>
+        </article>
+        <article class="glass card compact-card">
+          <div class="icon-chip" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a6 6 0 1 1-1.7-4.2"/><path d="M16 4v3.5h-3.5"/></svg>
+          </div>
+          <h3>One-click updates</h3>
+          <p>Lexa installs updates in Settings, or with Homebrew.</p>
         </article>
       </div>
     </section>
 
-    <section id="providers">
-      <h2>Your model. Your choice.</h2>
-      <div class="grid three">
-        <article class="glass card">
-          <h3>Free API providers</h3>
-          <ul>
-            <li><strong>OpenRouter</strong> <span>Sign in, or API key</span></li>
-            <li><strong>Nous Portal</strong> <span>Sign in, or API key</span></li>
-            <li><strong>GitHub Models</strong> <span>Sign in, or GitHub CLI</span></li>
-            <li><strong>Groq · Cerebras</strong> <span>API key</span></li>
-            <li><strong>Gemini · Mistral</strong> <span>API key</span></li>
-          </ul>
-        </article>
-        <article class="glass card">
-          <h3>Local models</h3>
-          <ul>
-            <li><strong>Ollama</strong> <span>No key</span></li>
-            <li><strong>LM Studio</strong> <span>No key</span></li>
-            <li><strong>Custom server</strong> <span>OpenAI-compatible</span></li>
-          </ul>
-          <p class="small">Your text stays on your Mac.</p>
-        </article>
-        <article class="glass card">
-          <h3>Subscriptions</h3>
-          <ul>
-            <li><strong>ChatGPT</strong> <span>Codex CLI</span></li>
-            <li><strong>Claude</strong> <span>Claude Code CLI</span></li>
-          </ul>
-          <p class="small">Lexa uses the newest model of your plan. Lexa does not read the credentials of the CLI.</p>
-        </article>
+    <section id="providers" class="section-block">
+      <div class="section-head">
+        <h2>Your model. Your choice.</h2>
       </div>
-    </section>
 
-    <section class="details grid four">
-      <div><h3>Private</h3><p>Lexa sends your text only to the provider that you select.</p></div>
-      <div><h3>Safe keys</h3><p>Lexa keeps API keys and tokens in a private file on this Mac.</p></div>
-      <div><h3>Updates</h3><p>Lexa finds new versions and installs them with one click.</p></div>
-      <div><h3>Small</h3><p>A native menu bar app with Liquid Glass. It has no Dock icon.</p></div>
-    </section>
+      <div class="providers-layout">
+        <article class="glass card provider-card">
+          <h3>Free API and OAuth</h3>
+          <ul>
+            <li>
+              <span class="provider-name">
+                <svg class="brand-glyph openrouter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.8"/><circle cx="12.5" cy="4" r="1.8"/><circle cx="12.5" cy="12" r="1.8"/><path d="M5.2 7.2L10.8 4.8M5.2 8.8l5.6 2.4"/></svg>
+                <strong>OpenRouter</strong>
+              </span>
+              <span class="provider-access">OAuth or API key</span>
+            </li>
+            <li>
+              <span class="provider-name">
+                <svg class="brand-glyph nous" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M5.5 10.5V5.5l5 5V5.5"/></svg>
+                <strong>Nous Portal</strong>
+              </span>
+              <span class="provider-access">OAuth or API key</span>
+            </li>
+            <li>
+              <span class="provider-name">
+                <svg class="brand-glyph github" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="4" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="11.5" cy="6.5" r="1.5"/><path d="M5 5.5v5M5 9c0-2 3-2.5 5-2.5"/></svg>
+                <strong>GitHub Models</strong>
+              </span>
+              <span class="provider-access">OAuth, gh CLI, or token</span>
+            </li>
+            <li>
+              <span class="provider-name">
+                <svg class="brand-glyph groq" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.3 1.5L3.5 9h4.1l-.9 5.5L12.5 7H8.4l.9-5.5z"/></svg>
+                <strong>Groq</strong>
+              </span>
+              <span class="provider-access">Free API key</span>
+            </li>
+            <li>
+              <span class="provider-name">
+                <svg class="brand-glyph cerebras" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+                <strong>Cerebras</strong>
+              </span>
+              <span class="provider-access">Free API key</span>
+            </li>
+            <li>
+              <span class="provider-name">
+                <svg class="brand-glyph google" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2c.6 3.5 2.5 5.4 6.8 6.8-4.3 1.4-6.2 3.3-6.8 6.8-.6-3.5-2.5-5.4-6.8-6.8 4.3-1.4 6.2-3.3 6.8-6.8z"/></svg>
+                <strong>Google Gemini</strong>
+              </span>
+              <span class="provider-access">Free API key</span>
+            </li>
+            <li>
+              <span class="provider-name">
+                <svg class="brand-glyph mistral" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 3h2.4v2.4H2V3zm9.6 0H14v2.4h-2.4V3zM2 5.4h4.8v2.4H2V5.4zm7.2 0H14v2.4H9.2V5.4zM2 7.8h12v2.4H2V7.8zm0 2.4h2.4V13H2v-2.8zm4.8 0h2.4V13H6.8v-2.8zm4.8 0H14V13h-2.4v-2.8z"/></svg>
+                <strong>Mistral</strong>
+              </span>
+              <span class="provider-access">Free API key</span>
+            </li>
+          </ul>
+          <p class="small">Lexa sends text only to your selected provider.</p>
+        </article>
 
-    <section class="cta glass">
-      <h2>Get Lexa</h2>
-      <div class="actions">
-        <a class="button primary" href="https://github.com/SASUKE40/Lexa/releases/latest">Download for macOS</a>
-        <div class="command" data-copy="brew install --cask sasuke40/tap/lexa">
-          <code>brew install --cask sasuke40/tap/lexa</code>
-          <button type="button" class="copy" aria-label="Copy the Homebrew command">Copy</button>
+        <div class="providers-stack">
+          <article class="glass card provider-card">
+            <h3>Local models</h3>
+            <ul>
+              <li>
+                <span class="provider-name">
+                  <svg class="brand-glyph ollama" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="9" r="4.5"/><path d="M5.5 5.2L4.8 2.5l2.2 1.8M10.5 5.2l.7-2.7-2.2 1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.6" cy="8.5" r=".7" fill="currentColor"/><circle cx="9.4" cy="8.5" r=".7" fill="currentColor"/></svg>
+                  <strong>Ollama</strong>
+                </span>
+                <span class="provider-access">No key</span>
+              </li>
+              <li>
+                <span class="provider-name">
+                  <svg class="brand-glyph lmstudio" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 2L13.5 5v6L8 14 2.5 11V5L8 2z"/><path d="M8 8l5.5-3M8 8L2.5 5M8 8v6"/></svg>
+                  <strong>LM Studio</strong>
+                </span>
+                <span class="provider-access">No key</span>
+              </li>
+              <li>
+                <span class="provider-name">
+                  <svg class="brand-glyph generic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3" width="11" height="4" rx="1.2"/><rect x="2.5" y="9" width="11" height="4" rx="1.2"/><circle cx="5" cy="5" r=".6" fill="currentColor"/><circle cx="5" cy="11" r=".6" fill="currentColor"/></svg>
+                  <strong>Custom server</strong>
+                </span>
+                <span class="provider-access">OpenAI-compatible</span>
+              </li>
+            </ul>
+            <p class="small">Your text stays on your Mac.</p>
+          </article>
+
+          <article class="glass card provider-card">
+            <h3>Subscriptions</h3>
+            <ul>
+              <li>
+                <span class="provider-name">
+                  <svg class="brand-glyph openai" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11M3.2 5.3l9.6 5.4M12.8 5.3l-9.6 5.4"/></svg>
+                  <strong>ChatGPT</strong>
+                </span>
+                <span class="provider-access">Codex CLI</span>
+              </li>
+              <li>
+                <span class="provider-name">
+                  <svg class="brand-glyph anthropic" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.6 2.5h2l3.4 11h-2l-.8-2.7H8.8L8 13.5H6l3.6-11zm.1 6.4h2L10.7 5.4 9.7 8.9zM3.2 2.5h2l2.3 7.5-1.1 3.5-3.2-11z"/></svg>
+                  <strong>Claude</strong>
+                </span>
+                <span class="provider-access">Claude Code CLI</span>
+              </li>
+            </ul>
+            <p class="small">Lexa uses the official CLI and does not read credentials.</p>
+          </article>
         </div>
       </div>
-      <p class="small">Apple did not notarize Lexa. When you open Lexa for the first time, go to System Settings → Privacy &amp; Security. Then click “Open Anyway”.</p>
+    </section>
+
+    <section id="install" class="cta glass">
+      <h2>Get Lexa</h2>
+
+      <div class="actions">
+        <a class="button primary download-link" href="https://github.com/SASUKE40/Lexa/releases/latest">
+          <svg class="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 3v9.5m0 0l-3.5-3.5M10 12.5l3.5-3.5M4 15.5h12"/>
+          </svg>
+          <span>Download for macOS</span>
+        </a>
+        <div class="command" data-copy="brew install --cask sasuke40/tap/lexa">
+          <span class="prompt" aria-hidden="true">$</span>
+          <code>brew install --cask sasuke40/tap/lexa</code>
+          <button type="button" class="copy" aria-label="Copy the Homebrew command">
+            <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5.5" y="5.5" width="8" height="8" rx="1.8"/>
+              <path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/>
+            </svg>
+            <span class="copy-label">Copy</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="setup-notes">
+        <div class="setup-note">
+          <h3>Open for the first time</h3>
+          <p>Apple did not notarize Lexa. Open System Settings → Privacy &amp; Security. Click Open Anyway.</p>
+        </div>
+        <div class="setup-note">
+          <h3>Accessibility</h3>
+          <p>Give Accessibility access so Lexa can read and replace selected text.</p>
+        </div>
+      </div>
     </section>
   </main>
 
   <footer>
-    <p><a href="https://github.com/SASUKE40/Lexa">GitHub</a> · <a href="https://github.com/SASUKE40/homebrew-tap">Homebrew tap</a> · <a href="https://github.com/SASUKE40/Lexa/blob/main/LICENSE">MIT License</a></p>
+    <div class="footer-links">
+      <a href="https://github.com/SASUKE40/Lexa">GitHub</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/SASUKE40/Lexa/releases/latest">Releases</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/SASUKE40/homebrew-tap">Homebrew tap</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/SASUKE40/Lexa/blob/main/LICENSE">MIT License</a>
+    </div>
     <p class="small">The Nous Portal sign-in uses the public client ID of Hermes Agent. Nous Research did not give Lexa permission for this sign-in, and it can stop at any time. Grammarly is a trademark of its owner. Lexa is not related to Grammarly.</p>
   </footer>
 
