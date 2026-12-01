@@ -1,4 +1,8 @@
-// Segmented appearance switcher: automatic, light, or dark.
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Segmented appearance switcher with sliding glass thumb.
+const themeOrder = ["auto", "light", "dark"];
+const themeControl = document.querySelector(".theme-segmented");
 const themeButtons = document.querySelectorAll(".theme-btn");
 
 function applyTheme(theme) {
@@ -6,6 +10,11 @@ function applyTheme(theme) {
     delete document.documentElement.dataset.theme;
   } else {
     document.documentElement.dataset.theme = theme;
+  }
+
+  const idx = Math.max(0, themeOrder.indexOf(theme));
+  if (themeControl) {
+    themeControl.style.setProperty("--theme-index", String(idx));
   }
 
   themeButtons.forEach((btn) => {
@@ -32,6 +41,41 @@ themeButtons.forEach((btn) => {
   });
 });
 
+// Floating glass header elevation on scroll.
+const siteHeader = document.getElementById("site-header");
+function updateHeaderScroll() {
+  if (!siteHeader) return;
+  siteHeader.classList.toggle("scrolled", window.scrollY > 24);
+}
+window.addEventListener("scroll", updateHeaderScroll, { passive: true });
+updateHeaderScroll();
+
+// Pointer-following glass spotlight and subtle 3D tilt.
+if (!reducedMotion && window.matchMedia("(hover: hover)").matches) {
+  document.querySelectorAll(".glass").forEach((el) => {
+    el.addEventListener("pointermove", (event) => {
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${event.clientX - rect.left}px`);
+      el.style.setProperty("--my", `${event.clientY - rect.top}px`);
+    });
+  });
+
+  document.querySelectorAll(".tilt-surface").forEach((el) => {
+    el.addEventListener("pointermove", (event) => {
+      const rect = el.getBoundingClientRect();
+      const px = (event.clientX - rect.left) / rect.width - 0.5;
+      const py = (event.clientY - rect.top) / rect.height - 0.5;
+      const rx = (-py * 2.4).toFixed(2);
+      const ry = (px * 2.4).toFixed(2);
+      el.style.transform = `perspective(1200px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+    });
+    el.addEventListener("pointerleave", () => {
+      el.style.transform = "";
+    });
+  });
+}
+
+// Clipboard helper with reliable fallback.
 async function copyText(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     try {
@@ -110,8 +154,9 @@ const originalDraft =
 const previewData = {
   correct: {
     showsDiff: true,
-    tokens: "⇄ 148 in · 34 out",
-    cost: "$0.0001",
+    inTokens: 148,
+    outTokens: 34,
+    cost: 0.0001,
     result:
       "Hi team, there is a short delay on the release because we found a bug on the checkout page. I will send an update tomorrow.",
     segments: [
@@ -132,8 +177,9 @@ const previewData = {
   },
   clear: {
     showsDiff: true,
-    tokens: "⇄ 312 in · 26 out",
-    cost: "$0.0002",
+    inTokens: 312,
+    outTokens: 26,
+    cost: 0.0002,
     result: "We found a bug on the checkout page. This bug delays the release. I will send an update tomorrow.",
     segments: [
       { t: "del", v: "Hi team, there is a short delay on the release becuase we" },
@@ -154,8 +200,9 @@ const previewData = {
   },
   formal: {
     showsDiff: true,
-    tokens: "⇄ 162 in · 28 out",
-    cost: "$0.0001",
+    inTokens: 162,
+    outTokens: 28,
+    cost: 0.0001,
     result: "Hello team, a bug on the checkout page delays the release. I will send a status update tomorrow.",
     segments: [
       { t: "del", v: "Hi" },
@@ -174,8 +221,9 @@ const previewData = {
   },
   short: {
     showsDiff: true,
-    tokens: "⇄ 158 in · 19 out",
-    cost: "$0.0001",
+    inTokens: 158,
+    outTokens: 19,
+    cost: 0.0001,
     result: "A checkout bug delays the release. I will send an update tomorrow.",
     segments: [
       { t: "del", v: "Hi team, there is a short delay on the release becuase we found a bug in the checkout page." },
@@ -191,8 +239,9 @@ const previewData = {
   },
   translate: {
     showsDiff: false,
-    tokens: "⇄ 164 in · 37 out",
-    cost: "$0.0001",
+    inTokens: 164,
+    outTokens: 37,
+    cost: 0.0001,
     result:
       "Hola equipo, hay un breve retraso en el lanzamiento porque encontramos un error en la página de pago. Enviaré una actualización mañana.",
     segments: [],
@@ -200,6 +249,7 @@ const previewData = {
 };
 
 const actionChips = Array.from(document.querySelectorAll(".action-chip"));
+const pillIndicator = document.getElementById("action-pill-indicator");
 const previewOutput = document.getElementById("preview-output");
 const previewTokens = document.getElementById("preview-tokens");
 const previewCost = document.getElementById("preview-cost");
@@ -214,8 +264,58 @@ let activeAction = "correct";
 let showChanges = true;
 let replaceTimer = null;
 let copyTimer = null;
+let lastIn = 148;
+let lastOut = 34;
+let lastCost = 0.0001;
+let metricsFrame = null;
 
-function renderPreview() {
+function positionActionIndicator() {
+  if (!pillIndicator) return;
+  const activeChip = actionChips.find((c) => c.dataset.action === activeAction);
+  if (!activeChip) return;
+  pillIndicator.style.width = `${activeChip.offsetWidth}px`;
+  pillIndicator.style.height = `${activeChip.offsetHeight}px`;
+  pillIndicator.style.transform = `translate3d(${activeChip.offsetLeft}px, ${activeChip.offsetTop}px, 0)`;
+  pillIndicator.classList.add("ready");
+}
+
+function animateMetrics(targetIn, targetOut, targetCost, animate) {
+  if (metricsFrame) cancelAnimationFrame(metricsFrame);
+  if (!animate || reducedMotion) {
+    lastIn = targetIn;
+    lastOut = targetOut;
+    lastCost = targetCost;
+    previewTokens.textContent = `⇄ ${targetIn} in · ${targetOut} out`;
+    previewCost.textContent = `$${targetCost.toFixed(4)}`;
+    return;
+  }
+
+  const startIn = lastIn;
+  const startOut = lastOut;
+  const startCost = lastCost;
+  const start = performance.now();
+  const duration = 280;
+
+  function step(now) {
+    const t = Math.min(1, (now - start) / duration);
+    const ease = 1 - Math.pow(1 - t, 3);
+    const curIn = Math.round(startIn + (targetIn - startIn) * ease);
+    const curOut = Math.round(startOut + (targetOut - startOut) * ease);
+    const curCost = startCost + (targetCost - startCost) * ease;
+    previewTokens.textContent = `⇄ ${curIn} in · ${curOut} out`;
+    previewCost.textContent = `$${curCost.toFixed(4)}`;
+    if (t < 1) {
+      metricsFrame = requestAnimationFrame(step);
+    } else {
+      lastIn = targetIn;
+      lastOut = targetOut;
+      lastCost = targetCost;
+    }
+  }
+  metricsFrame = requestAnimationFrame(step);
+}
+
+function renderPreview(animate = false) {
   const item = previewData[activeAction];
   if (!item || !previewOutput) return;
 
@@ -224,25 +324,33 @@ function renderPreview() {
     chip.classList.toggle("active", selected);
     chip.setAttribute("aria-selected", selected ? "true" : "false");
   });
+  positionActionIndicator();
 
   previewOutput.textContent = "";
   if (item.showsDiff && showChanges) {
+    let segIdx = 0;
     item.segments.forEach((seg) => {
       if (seg.t === "eq") {
         previewOutput.appendChild(document.createTextNode(seg.v));
       } else {
         const span = document.createElement("span");
         span.className = seg.t === "del" ? "diff-del" : "diff-add";
+        if (animate && !reducedMotion) {
+          span.classList.add("diff-anim");
+          span.style.setProperty("--seg-i", String(segIdx++));
+        }
         span.textContent = seg.v;
         previewOutput.appendChild(span);
       }
     });
   } else {
-    previewOutput.textContent = item.result;
+    const span = document.createElement("span");
+    if (animate && !reducedMotion) span.className = "diff-anim";
+    span.textContent = item.result;
+    previewOutput.appendChild(span);
   }
 
-  previewTokens.textContent = item.tokens;
-  previewCost.textContent = item.cost;
+  animateMetrics(item.inTokens, item.outTokens, item.cost, animate);
 
   modeBtn.classList.toggle("hidden", !item.showsDiff);
   modeBtn.textContent = showChanges ? "Changes" : "Result";
@@ -261,8 +369,11 @@ function resetSelection() {
 actionChips.forEach((chip, index) => {
   chip.addEventListener("click", () => {
     activeAction = chip.dataset.action;
+    chip.classList.remove("pressing");
+    void chip.offsetWidth;
+    chip.classList.add("pressing");
     resetSelection();
-    renderPreview();
+    renderPreview(true);
   });
 
   chip.addEventListener("keydown", (event) => {
@@ -278,7 +389,7 @@ actionChips.forEach((chip, index) => {
 if (modeBtn) {
   modeBtn.addEventListener("click", () => {
     showChanges = !showChanges;
-    renderPreview();
+    renderPreview(true);
   });
 }
 
@@ -305,7 +416,8 @@ if (retryBtn) {
     previewCard.classList.add("refreshing");
     setTimeout(() => {
       previewCard.classList.remove("refreshing");
-    }, 180);
+      renderPreview(true);
+    }, 170);
   });
 }
 
@@ -313,6 +425,8 @@ if (replaceBtn) {
   replaceBtn.addEventListener("click", () => {
     clearTimeout(replaceTimer);
     const item = previewData[activeAction];
+    previewSelection.classList.remove("replaced");
+    void previewSelection.offsetWidth;
     previewSelection.textContent = item.result;
     previewSelection.classList.add("replaced");
     replaceBtn.textContent = "Replaced";
@@ -321,4 +435,117 @@ if (replaceBtn) {
   });
 }
 
-renderPreview();
+renderPreview(false);
+
+// Interactive "Newest models first" picker synced with the popup header pill.
+const modelRows = Array.from(document.querySelectorAll(".model-row"));
+const pickerHighlight = document.getElementById("picker-highlight");
+const popupModelPill = document.getElementById("popup-model-pill");
+const popupModelLabel = document.getElementById("popup-model-label");
+const popupModelLogo = document.getElementById("popup-model-logo");
+
+function positionPickerHighlight(row) {
+  if (!pickerHighlight || !row) return;
+  pickerHighlight.style.height = `${row.offsetHeight}px`;
+  pickerHighlight.style.transform = `translate3d(0, ${row.offsetTop}px, 0)`;
+}
+
+function selectModelRow(row, announce) {
+  modelRows.forEach((r) => {
+    const selected = r === row;
+    r.classList.toggle("selected", selected);
+    r.setAttribute("aria-selected", selected ? "true" : "false");
+  });
+  positionPickerHighlight(row);
+
+  if (announce && popupModelLabel && popupModelLogo) {
+    popupModelLabel.textContent = `OpenRouter · ${row.dataset.model}`;
+    const useEl = popupModelLogo.querySelector("use");
+    if (useEl) useEl.setAttribute("href", `#${row.dataset.logo}`);
+    if (popupModelPill) {
+      popupModelPill.classList.remove("pop");
+      void popupModelPill.offsetWidth;
+      popupModelPill.classList.add("pop");
+    }
+  }
+}
+
+modelRows.forEach((row) => {
+  row.addEventListener("click", () => selectModelRow(row, true));
+  row.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      selectModelRow(row, true);
+    }
+  });
+});
+
+if (modelRows.length > 0) {
+  positionPickerHighlight(modelRows[0]);
+}
+
+window.addEventListener(
+  "resize",
+  () => {
+    positionActionIndicator();
+    const activeRow = modelRows.find((r) => r.classList.contains("selected"));
+    if (activeRow) positionPickerHighlight(activeRow);
+  },
+  { passive: true }
+);
+
+// Animated count-up for usage metric cards on reveal.
+let usageAnimated = false;
+function animateUsageCounters() {
+  if (usageAnimated || reducedMotion) return;
+  usageAnimated = true;
+  document.querySelectorAll("[data-count-to]").forEach((el) => {
+    const target = parseFloat(el.dataset.countTo);
+    const decimals = parseInt(el.dataset.countDecimals || "0", 10);
+    const prefix = el.dataset.countPrefix || "";
+    const suffix = el.dataset.countSuffix || "";
+    const start = performance.now();
+    const duration = 700;
+    function step(now) {
+      const t = Math.min(1, (now - start) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      el.textContent = `${prefix}${(target * ease).toFixed(decimals)}${suffix}`;
+      if (t < 1) requestAnimationFrame(step);
+      else el.textContent = `${prefix}${target.toFixed(decimals)}${suffix}`;
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+// Scroll-triggered staggered reveals (elements already in view stay immediately visible).
+const revealNodes = Array.from(document.querySelectorAll(".reveal"));
+if (!reducedMotion && "IntersectionObserver" in window) {
+  const vh = window.innerHeight;
+  const pendingNodes = [];
+  revealNodes.forEach((el) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.top > vh * 0.96) {
+      el.classList.add("reveal-pending", "reveal-active");
+      pendingNodes.push(el);
+    } else if (el.id === "usage-bento") {
+      animateUsageCounters();
+    }
+  });
+
+  if (pendingNodes.length > 0) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const target = entry.target;
+          target.classList.remove("reveal-pending");
+          if (target.id === "usage-bento") animateUsageCounters();
+          setTimeout(() => target.classList.remove("reveal-active"), 850);
+          observer.unobserve(target);
+        });
+      },
+      { threshold: 0.05, rootMargin: "0px 0px 80px 0px" }
+    );
+    pendingNodes.forEach((el) => observer.observe(el));
+  }
+}
