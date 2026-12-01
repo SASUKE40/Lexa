@@ -21,9 +21,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
 
-https://github.com/user-attachments/assets/a1467c7b-f5d9-444c-9aac-b6fd7a29da73
+<p align="center">
+  <a href="https://edward40.com/Lexa/assets/lexa.mp4"><img src="site/assets/poster.jpg" width="720" alt="Lexa video: 40 seconds"></a>
+</p>
 
-<sub>The model results in the video are examples from a local test server.</sub>
+<sub>The model results and usage data in the video are examples.</sub>
 
 ## Installation
 
