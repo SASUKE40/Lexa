@@ -46,6 +46,12 @@
     0 24px 70px rgba(0, 0, 0, 0.56),
     0 0 0 1px rgba(255, 255, 255, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --kbd-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+  --kbd-border: rgba(255, 255, 255, 0.18);
+  --kbd-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.55),
+    0 4px 10px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
   --radius-lg: 26px;
   --radius-md: 20px;
   --radius-sm: 13px;
@@ -99,6 +105,12 @@
       0 22px 60px rgba(24, 38, 94, 0.18),
       0 0 0 1px rgba(16, 21, 40, 0.09),
       inset 0 1px 0 rgba(255, 255, 255, 1);
+    --kbd-bg: linear-gradient(180deg, #ffffff 0%, #eef2fa 100%);
+    --kbd-border: rgba(16, 21, 40, 0.14);
+    --kbd-shadow:
+      0 2px 0 rgba(16, 21, 40, 0.16),
+      0 3px 8px rgba(24, 38, 94, 0.09),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
     color-scheme: light;
   }
 }
@@ -148,6 +160,12 @@
   --popup-shadow:
     0 22px 60px rgba(24, 38, 94, 0.18),
     0 0 0 1px rgba(16, 21, 40, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  --kbd-bg: linear-gradient(180deg, #ffffff 0%, #eef2fa 100%);
+  --kbd-border: rgba(16, 21, 40, 0.14);
+  --kbd-shadow:
+    0 2px 0 rgba(16, 21, 40, 0.16),
+    0 3px 8px rgba(24, 38, 94, 0.09),
     inset 0 1px 0 rgba(255, 255, 255, 1);
   color-scheme: light;
 }
@@ -282,16 +300,45 @@ p {
   color: transparent;
 }
 
+.shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.lead .shortcut,
+h3 .shortcut {
+  transform: translateY(-0.07em);
+  margin: 0 2px;
+}
+
 kbd {
-  display: inline-block;
-  font: 600 0.84em/1.25 ui-monospace, "SF Mono", Menlo, monospace;
-  padding: 0.16em 0.48em;
-  border: 1px solid var(--line-strong);
-  border-bottom-width: 2px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.72em;
+  height: 1.66em;
+  padding: 0 0.42em;
+  font: 600 0.78em/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0;
+  border: 1px solid var(--kbd-border);
   border-radius: 7px;
-  background: var(--chip);
+  background: var(--kbd-bg);
   color: var(--text);
-  vertical-align: baseline;
+  box-shadow: var(--kbd-shadow);
+  user-select: none;
+}
+
+.shortcut.compact {
+  gap: 3px;
+}
+
+.shortcut.compact kbd {
+  min-width: 1.55em;
+  height: 1.52em;
+  padding: 0 0.34em;
+  border-radius: 5px;
+  font-size: 0.72rem;
 }
 
 code {
@@ -803,12 +850,14 @@ main {
 }
 
 .action-chip kbd {
-  font-size: 0.72rem;
-  padding: 0.1em 0.38em;
-  border-bottom-width: 1px;
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--line);
-  color: inherit;
+  font-size: 0.71rem;
+  min-width: 1.52em;
+  height: 1.5em;
+  padding: 0 0.32em;
+  border-radius: 5px;
+  box-shadow:
+    0 1.5px 0 rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .chip-meta {
@@ -825,9 +874,12 @@ main {
 }
 
 .action-chip.active kbd {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.14) 100%);
+  border-color: rgba(255, 255, 255, 0.32);
   color: #ffffff;
+  box-shadow:
+    0 1.5px 0 rgba(16, 28, 92, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
 .popup-content-card {
@@ -1032,8 +1084,23 @@ main {
   border-color: var(--line-strong);
 }
 
+.card-shortcut {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  margin-bottom: 14px;
+}
+
+.card-shortcut kbd {
+  font-size: 0.8rem;
+  min-width: 1.9em;
+  height: 1.85em;
+}
+
 .badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
   font: 600 0.78rem/1.1 ui-monospace, "SF Mono", Menlo, monospace;
   color: var(--code);
   padding: 0.34em 0.78em;
