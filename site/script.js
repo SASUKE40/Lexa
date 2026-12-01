@@ -50,8 +50,8 @@ function updateHeaderScroll() {
 window.addEventListener("scroll", updateHeaderScroll, { passive: true });
 updateHeaderScroll();
 
-// Pointer-following glass spotlight and subtle 3D tilt.
-if (!reducedMotion && window.matchMedia("(hover: hover)").matches) {
+// Pointer-following glass spotlight and subtle 3D tilt (fine-pointer desktop only).
+if (!reducedMotion && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
   document.querySelectorAll(".glass").forEach((el) => {
     el.addEventListener("pointermove", (event) => {
       const rect = el.getBoundingClientRect();
@@ -366,6 +366,8 @@ function resetSelection() {
   replaceBtn.classList.remove("success");
 }
 
+const popupTablist = document.getElementById("popup-tablist");
+
 actionChips.forEach((chip, index) => {
   chip.addEventListener("click", () => {
     activeAction = chip.dataset.action;
@@ -374,6 +376,10 @@ actionChips.forEach((chip, index) => {
     chip.classList.add("pressing");
     resetSelection();
     renderPreview(true);
+    if (popupTablist && popupTablist.scrollWidth > popupTablist.clientWidth) {
+      const targetLeft = Math.max(0, chip.offsetLeft - (popupTablist.clientWidth - chip.offsetWidth) / 2);
+      popupTablist.scrollTo({ left: targetLeft, behavior: reducedMotion ? "auto" : "smooth" });
+    }
   });
 
   chip.addEventListener("keydown", (event) => {
@@ -484,10 +490,22 @@ if (modelRows.length > 0) {
   positionPickerHighlight(modelRows[0]);
 }
 
+const commandCodes = Array.from(document.querySelectorAll(".command code"));
+function updateCommandScrollFade() {
+  commandCodes.forEach((el) => {
+    const overflows = el.scrollWidth - el.clientWidth > 2;
+    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+    el.classList.toggle("is-scrollable", overflows && !atEnd);
+  });
+}
+commandCodes.forEach((el) => el.addEventListener("scroll", updateCommandScrollFade, { passive: true }));
+updateCommandScrollFade();
+
 window.addEventListener(
   "resize",
   () => {
     positionActionIndicator();
+    updateCommandScrollFade();
     const activeRow = modelRows.find((r) => r.classList.contains("selected"));
     if (activeRow) positionPickerHighlight(activeRow);
   },
