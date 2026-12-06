@@ -6,6 +6,8 @@ import Testing
 // Property tests for bugs that Lexa fixed in the past.
 // Each suite names the fix: a commit, or the example test that first pinned the bug.
 // The example tests stay. These tests examine the same rule on many random inputs.
+// The suites are nonisolated so that their loops do not hold the main actor
+// (time-bound tests such as CLIRunnerTests must be able to resume while these run).
 
 // MARK: - Shared generators
 
@@ -46,7 +48,7 @@ private nonisolated func anyText(_ gen: inout Gen) -> String {
 // stripsWrappingQuotesOnlyWhenAdded, keepsFencesWhenOriginalHadThem, preservesSurroundingWhitespaceOfOriginal,
 // hidesUnterminatedThinkingWhileStreaming)
 
-struct ResponseCleanerProperties {
+nonisolated struct ResponseCleanerProperties {
     /// Text that has the shapes that the cleaner removes from model output: wrapping quotes,
     /// code fences, and a first line that ends with a colon.
     private static func trickyOriginal(_ gen: inout Gen) -> String {
@@ -118,7 +120,7 @@ struct ResponseCleanerProperties {
 
 // MARK: - TextDiff (first commit 1d23231: renderedNewTextMatchesResult, adjacentReplacementsAreGrouped)
 
-struct TextDiffProperties {
+nonisolated struct TextDiffProperties {
     private static let tokens = [
         "word", "teh", "the", "cat", "dog", "don't", " ", "  ", "\n", "\t", ",", ".", "!", "?",
         "我", "爱", "你", "の", "👋", "👨‍👩‍👧", "e\u{301}", "naïve", "_x_",
@@ -172,7 +174,7 @@ struct TextDiffProperties {
 
 // MARK: - Stream parsers
 
-struct StreamParserProperties {
+nonisolated struct StreamParserProperties {
     /// First commit 1d23231 (ignoresRoleOnlyAndReasoningDeltas): any content survives the SSE
     /// round trip, and an empty delta is ignored, not shown as text.
     @Test func openAIDeltaContentRoundTrips() {
@@ -249,7 +251,7 @@ struct StreamParserProperties {
 
 // MARK: - Token usage (96a57fb)
 
-struct UsageProperties {
+nonisolated struct UsageProperties {
     /// Anthropic reports uncached `input_tokens` apart from the cache read and cache creation tokens.
     /// The total input must include all three, and only cache reads count as cached.
     @Test func claudeInputIncludesCacheReadAndCreation() {
@@ -344,7 +346,7 @@ struct UsageProperties {
 // MARK: - Model list order (96a57fb: "strict total ordering", parseModelsPlacesUndatedModelsLastInAlphabeticalOrder,
 // parseModelsUndatedOrderingIsConsistentAndSkipsEmptyPrefix)
 
-struct ModelListProperties {
+nonisolated struct ModelListProperties {
     private static let families = ["gemini", "gpt", "llama", "claude", "a", "qwen-max"]
     private static let versions = ["", "-1", "-2", "-2.0", "-3.2", "-3.10", "-1.5", "-1."]
     private static let suffixes = ["", "-flash", "-pro", "-001", "-preview-09-2025", "-2025-09-01", "-20241022", "-2025-09", "-latest"]
@@ -465,7 +467,7 @@ struct ModelListProperties {
 
 // MARK: - Endpoint join (first commit 1d23231: endpointJoinsWithoutDoubleSlashes)
 
-struct EndpointProperties {
+nonisolated struct EndpointProperties {
     @Test func endpointNeverHasDoubleSlashes() {
         forAll({ gen -> (base: String, canonical: String, path: String) in
             let canonical = gen.pick(["https://api.groq.com/openai/v1", "http://localhost:11434/v1", "https://x.ai", "http://127.0.0.1:1234/v1"])
@@ -485,7 +487,7 @@ struct EndpointProperties {
 
 // MARK: - Loopback sign-in callback (b3064ed: parsesCallbackRequests, a browser also asks for /favicon.ico)
 
-struct LoopbackServerProperties {
+nonisolated struct LoopbackServerProperties {
     /// Only a GET to the callback path completes the sign-in. Other requests (such as /favicon.ico,
     /// which a browser sends to the same server) do not, and the query values come back decoded.
     @Test func onlyAGetToTheCallbackPathCompletesTheSignIn() {
@@ -511,7 +513,7 @@ struct LoopbackServerProperties {
 
 // MARK: - Device flow (b3064ed: "GitHub sends pending errors with HTTP 200")
 
-struct DeviceFlowProperties {
+nonisolated struct DeviceFlowProperties {
     /// The `error` field wins over the HTTP status, for all statuses.
     @Test func errorFieldWinsOverHTTPStatus() {
         let expected: [String: DevicePollResult] = [
@@ -542,7 +544,7 @@ struct DeviceFlowProperties {
 
 // MARK: - Secret store (96a57fb: "Keep API keys in a private 0600 file so Settings opens without a password prompt")
 
-struct SecretStoreProperties {
+nonisolated struct SecretStoreProperties {
     private enum Operation: CustomStringConvertible {
         case save(String, String)
         case delete(String)
@@ -594,6 +596,7 @@ struct SecretStoreProperties {
 
 // MARK: - Saved model migration (b3064ed: "Old saved ChatGPT and Claude models are cleared once")
 
+/// Preferences is main-actor isolated, so only this suite stays on the main actor. It is short.
 struct ModelMigrationProperties {
     /// Saved ChatGPT and Claude models are cleared one time only. Other saved models never change,
     /// and a model that the user selects after the migration stays after each relaunch.
@@ -628,7 +631,7 @@ struct ModelMigrationProperties {
 
 // MARK: - Terminal selection (96a57fb: "Improve text selection in terminals")
 
-struct TextBridgeProperties {
+nonisolated struct TextBridgeProperties {
     private static let graphemes = ["a", "Z", " ", "\n", "👋", "👨‍👩‍👧", "é", "e\u{301}", "日本", "🇺🇸", "1"]
 
     /// Accessibility gives UTF-16 offsets. A range on character boundaries gives exactly those characters,

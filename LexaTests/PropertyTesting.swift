@@ -90,7 +90,7 @@ nonisolated enum PropertyTesting {
 
 /// Runs `property` on `iterations` random inputs from `generate`.
 /// The test records one issue (with the seed and the input) at the first input that fails.
-func forAll<Value>(
+nonisolated func forAll<Value>(
     iterations: Int = PropertyTesting.defaultIterations,
     _ generate: (inout Gen) -> Value,
     sourceLocation: SourceLocation = #_sourceLocation,
