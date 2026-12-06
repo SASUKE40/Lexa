@@ -111,11 +111,14 @@ struct CLIRunnerTests {
         let sh = URL(fileURLWithPath: "/bin/sh")
         let start = Date()
         var lines: [String] = []
-        for try await line in CLIRunner.lines(sh, ["-c", "echo one; echo done; sleep 3"], isFinal: { $0 == "done" }) {
+        // The process sleeps for 20 seconds after the final line. The bound is wide because the shared CI
+        // runners start processes slowly (a run took 3.1 seconds with a 3-second sleep), but it still
+        // proves that the stream does not wait for the process to exit.
+        for try await line in CLIRunner.lines(sh, ["-c", "echo one; echo done; sleep 20"], isFinal: { $0 == "done" }) {
             lines.append(line)
         }
         #expect(lines == ["one", "done"])
-        #expect(Date().timeIntervalSince(start) < 2)
+        #expect(Date().timeIntervalSince(start) < 10)
     }
 
     @Test func locatesSystemBinaries() async {
