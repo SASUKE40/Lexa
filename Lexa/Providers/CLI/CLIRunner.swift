@@ -45,7 +45,7 @@ nonisolated enum CLIRunner {
             defer { timer.cancel() }
 
             var lines: [String] = []
-            for try await line in process.stdout.fileHandleForReading.bytes.lines {
+            for await line in process.stdoutLines {
                 lines.append(line)
                 onLine(line)
             }
@@ -98,7 +98,12 @@ nonisolated enum CLIRunner {
 
 /// Thread-safe wrapper around `Process` and its pipes.
 private nonisolated final class ProcessHandle: @unchecked Sendable {
-    let stdout = Pipe()
+    /// Lines of stdout, split at "\n" only. A JSON line can contain U+2028, so the other line breaks stay in the line.
+    /// A dispatch queue reads the pipe: `FileHandle.bytes` reads block a thread of the shared pool for the full run.
+    let stdoutLines: AsyncStream<String>
+    private let stdoutContinuation: AsyncStream<String>.Continuation
+    private var stdoutBuffer = Data()
+    private let stdout = Pipe()
     private let process = Process()
     private let stderr = Pipe()
     private let stdin = Pipe()
@@ -109,6 +114,7 @@ private nonisolated final class ProcessHandle: @unchecked Sendable {
     private var didTimeOut = false
 
     init(executable: URL, arguments: [String], workingDirectory: URL?) {
+        (stdoutLines, stdoutContinuation) = AsyncStream.makeStream(of: String.self)
         process.executableURL = executable
         process.arguments = arguments
         process.currentDirectoryURL = workingDirectory ?? FileManager.default.temporaryDirectory
@@ -121,6 +127,11 @@ private nonisolated final class ProcessHandle: @unchecked Sendable {
         process.standardError = stderr
         process.standardInput = stdin
 
+        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil }
+            self?.receiveStdout(data)
+        }
         stderr.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             if data.isEmpty {
@@ -135,6 +146,32 @@ private nonisolated final class ProcessHandle: @unchecked Sendable {
     }
 
     var timedOut: Bool { lock.withLock { didTimeOut } }
+
+    /// Splits stdout into lines. Empty data is the end of the output.
+    private func receiveStdout(_ data: Data) {
+        let lines: [String] = lock.withLock {
+            var lines: [String] = []
+            if data.isEmpty {
+                if !stdoutBuffer.isEmpty { lines.append(String(decoding: stdoutBuffer, as: UTF8.self)) }
+                stdoutBuffer.removeAll()
+                return lines
+            }
+            stdoutBuffer.append(data)
+            var start = stdoutBuffer.startIndex
+            while let newline = stdoutBuffer[start...].firstIndex(of: UInt8(ascii: "\n")) {
+                var end = newline
+                if end > start, stdoutBuffer[stdoutBuffer.index(before: end)] == UInt8(ascii: "\r") {
+                    end = stdoutBuffer.index(before: end)
+                }
+                lines.append(String(decoding: stdoutBuffer[start..<end], as: UTF8.self))
+                start = stdoutBuffer.index(after: newline)
+            }
+            stdoutBuffer.removeSubrange(stdoutBuffer.startIndex..<start)
+            return lines
+        }
+        for line in lines { stdoutContinuation.yield(line) }
+        if data.isEmpty { stdoutContinuation.finish() }
+    }
 
     var stderrText: String {
         lock.withLock { String(decoding: stderrData, as: UTF8.self) }
