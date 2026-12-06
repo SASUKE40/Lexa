@@ -63,12 +63,15 @@ To change the shortcut or the default action, click the menu bar icon. Then clic
 | OpenRouter | **Sign in with OpenRouter**, or an API key |
 | Nous Portal | **Sign in with Nous Portal**, or an API key |
 | GitHub Models | **Sign in with GitHub**, the GitHub CLI login, or a token |
-| Groq, Cerebras, Google Gemini, Mistral | A free API key |
-| Ollama, LM Studio | Local. A key is not necessary. |
-| ChatGPT, Claude | Your subscription, through the `codex` or `claude` CLI |
+| Groq, Cerebras, Google Gemini, Mistral, NVIDIA NIM, Hugging Face, Z.ai, Cohere, Cloudflare Workers AI | A free API key |
+| OVHcloud AI Endpoints | Free. A key is not necessary. |
+| OpenAI, Anthropic, xAI, DeepSeek, Moonshot AI, Alibaba Cloud (Qwen), MiniMax, Perplexity, Together AI, Fireworks AI, DeepInfra, Novita AI, Hyperbolic, Nebius, SambaNova, Scaleway, Vercel AI Gateway, Azure OpenAI | A paid API key |
+| Ollama, LM Studio, llama.cpp, Jan, vLLM, LocalAI, KoboldCpp | Local. A key is not necessary. |
+| Apple Intelligence | On this Mac. A key is not necessary. |
+| ChatGPT, Claude, Google Gemini | Your subscription or account, through the `codex`, `claude`, or `gemini` CLI |
 | Custom | A server with an OpenAI-compatible `/chat/completions` endpoint |
 
-Lexa keeps API keys and tokens in a private file (`0600`) on this Mac. Lexa does not read the credentials of the `codex` and `claude` CLIs. Use your subscription only for your work, and obey the terms of your plan.
+Lexa keeps API keys and tokens in a private file (`0600`) on this Mac. Lexa does not read the credentials of the `codex`, `claude`, and `gemini` CLIs. Use your subscription only for your work, and obey the terms of your plan.
 
 The Nous Portal sign-in uses the public client ID of Hermes Agent. Nous Research did not give Lexa permission for this sign-in, and it can stop at any time.
 
@@ -78,7 +81,7 @@ Lexa looks for a new release when it starts and one time each day. To install an
 
 ## Privacy
 
-Lexa sends your text only to the provider that you select. With Ollama or LM Studio, your text stays on your Mac.
+Lexa sends your text only to the provider that you select. With Apple Intelligence or a local provider (for example, Ollama or LM Studio), your text stays on your Mac.
 
 ## Development
 

@@ -36,18 +36,51 @@ nonisolated struct OpenAICompatibleBackend: LLMBackend {
         URLSession.shared.dataTask(with: request).resume()
     }
 
+    /// A request parameter that some providers or models do not accept.
+    nonisolated enum OptionalParameter: Hashable, Sendable {
+        case temperature
+        case streamUsage
+    }
+
+    /// Parameters that a provider rejected for a model, so later requests do not send them again.
+    private static let rejectedParameters = OSAllocatedUnfairLock(initialState: [String: Set<OptionalParameter>]())
+
+    /// The parameter that a 400 error body complains about, if it is one that Lexa can leave out.
+    static func rejectedParameter(in body: Data, sent: Set<OptionalParameter>) -> OptionalParameter? {
+        let text = (JSONLine.errorMessage(body) ?? String(decoding: body.prefix(4096), as: UTF8.self)).lowercased()
+        if sent.contains(.streamUsage), text.contains("stream_options") || text.contains("include_usage") {
+            return .streamUsage
+        }
+        if sent.contains(.temperature), text.contains("temperature") { return .temperature }
+        return nil
+    }
+
     func stream(_ request: LLMRequest) -> AsyncThrowingStream<TextUpdate, Error> {
         Self.makeStream { continuation in
-            let urlRequest = try await makeChatRequest(request, stream: true)
-            let (bytes, response) = try await perform { try await URLSession.shared.bytes(for: urlRequest) }
-            let http = response as? HTTPURLResponse
-            let status = http?.statusCode ?? 0
+            let key = "\(provider.id)|\(request.model)"
+            var omitted = Self.rejectedParameters.withLock { $0[key] ?? [] }
+            var bytes: URLSession.AsyncBytes
+            var http: HTTPURLResponse?
+            while true {
+                let (urlRequest, sent) = try await makeChatRequest(request, stream: true, omitting: omitted)
+                let (result, response) = try await perform { try await URLSession.shared.bytes(for: urlRequest) }
+                bytes = result
+                http = response as? HTTPURLResponse
+                let status = http?.statusCode ?? 0
+                if (200..<300).contains(status) { break }
 
-            guard (200..<300).contains(status) else {
                 var body = Data()
                 for try await byte in bytes {
                     body.append(byte)
                     if body.count > 32_768 { break }
+                }
+                // Some models accept only their default temperature, and some servers reject `stream_options`.
+                // Send the request again without the parameter, and remember it for this model.
+                if status == 400, let parameter = Self.rejectedParameter(in: body, sent: sent) {
+                    omitted.insert(parameter)
+                    let current = omitted
+                    Self.rejectedParameters.withLock { $0[key] = current }
+                    continue
                 }
                 throw httpError(status: status, body: body, model: request.model)
             }
@@ -107,7 +140,9 @@ nonisolated struct OpenAICompatibleBackend: LLMBackend {
 
     // MARK: - Helpers
 
-    private func makeChatRequest(_ request: LLMRequest, stream: Bool) async throws -> URLRequest {
+    private func makeChatRequest(
+        _ request: LLMRequest, stream: Bool, omitting omitted: Set<OptionalParameter> = []
+    ) async throws -> (URLRequest, sent: Set<OptionalParameter>) {
         guard let url = Self.endpoint(baseURL, "chat/completions") else { throw LLMError("Set a base URL for \(provider.name).") }
         guard !request.model.isEmpty else { throw LLMError("Select a model for \(provider.name) in Settings.") }
         if provider.needsKey, !hasCredential { throw LLMError("Sign in to \(provider.name) in Settings, or add an API key.") }
@@ -119,22 +154,33 @@ nonisolated struct OpenAICompatibleBackend: LLMBackend {
         var body: [String: Any] = [
             "model": request.model,
             "stream": stream,
-            "temperature": request.temperature,
             "messages": [
                 ["role": "system", "content": request.system],
                 ["role": "user", "content": request.user],
             ],
         ]
-        if stream, provider.supportsStreamUsageOption {
+        var sent = Set<OptionalParameter>()
+        if !omitted.contains(.temperature) {
+            body["temperature"] = request.temperature
+            sent.insert(.temperature)
+        }
+        if stream, provider.supportsStreamUsageOption, !omitted.contains(.streamUsage) {
             body["stream_options"] = ["include_usage": true]
+            sent.insert(.streamUsage)
         }
         urlRequest.httpBody = try JSONSerialization.data(withJSONObject: body)
-        return urlRequest
+        return (urlRequest, sent)
     }
 
     private func applyHeaders(_ request: inout URLRequest) async throws {
         let token = try await tokenProvider?() ?? apiKey
-        if !token.isEmpty { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if !token.isEmpty {
+            if let header = provider.keyHeader {
+                request.setValue(token, forHTTPHeaderField: header)
+            } else {
+                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            }
+        }
         for (name, value) in provider.extraHeaders { request.setValue(value, forHTTPHeaderField: name) }
     }
 

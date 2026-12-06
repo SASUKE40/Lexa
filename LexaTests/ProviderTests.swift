@@ -175,14 +175,58 @@ struct ProviderTests {
             case .openAICompatible where provider.id != Provider.custom.id:
                 let url = URL(string: provider.baseURL)
                 #expect(url?.scheme == (provider.group == .local ? "http" : "https"), "\(provider.id)")
-                #expect(provider.needsKey == (provider.group == .free), "\(provider.id)")
-            case .codexCLI, .claudeCLI:
+                #expect(provider.group == .free || provider.group == .paid || provider.group == .local, "\(provider.id)")
+                if provider.group == .local {
+                    #expect(!provider.needsKey, "\(provider.id)")
+                } else {
+                    #expect(provider.needsKey || provider.keyIsOptional, "\(provider.id)")
+                    #expect(provider.keyURL != nil, "\(provider.id)")
+                }
+                // A placeholder in the base URL (account ID, resource name) must be editable in Settings.
+                if provider.baseURL.contains(/[A-Z]{4,}/) {
+                    #expect(provider.allowsBaseURLEdit, "\(provider.id)")
+                }
+            case .codexCLI, .claudeCLI, .geminiCLI:
                 #expect(!provider.executable.isEmpty)
                 #expect(!provider.needsKey)
             default:
                 break
             }
         }
+    }
+
+    @Test func everyGroupHasProvidersAndOnlyCLIProvidersAreSubscriptions() {
+        for group in ProviderGroup.allCases {
+            #expect(Provider.all.contains { $0.group == group }, "\(group)")
+        }
+        for provider in Provider.all {
+            #expect(provider.isCLI == (provider.group == .subscription), "\(provider.id)")
+            #expect(provider.canDownloadModels == (provider.kind == .openAICompatible), "\(provider.id)")
+        }
+        #expect(Provider.appleOnDevice.group == .local)
+        #expect(!Provider.appleOnDevice.isCLI)
+    }
+
+    @Test func keyHeaderProvidersAreConfigured() {
+        #expect(Provider.anthropic.keyHeader == "x-api-key")
+        #expect(Provider.anthropic.extraHeaders["anthropic-version"] != nil)
+        #expect(Provider.azure.keyHeader == "api-key")
+        #expect(Provider.openAI.keyHeader == nil)
+    }
+
+    @Test func rejectedParameterIsFoundInErrorBodies() {
+        let both: Set<OpenAICompatibleBackend.OptionalParameter> = [.temperature, .streamUsage]
+        let temperature = #"{"error":{"message":"Unsupported value: 'temperature' does not support 0.2 with this model. Only the default (1) value is supported.","type":"invalid_request_error","param":"temperature"}}"#
+        #expect(OpenAICompatibleBackend.rejectedParameter(in: Data(temperature.utf8), sent: both) == .temperature)
+        #expect(OpenAICompatibleBackend.rejectedParameter(in: Data(temperature.utf8), sent: [.streamUsage]) == nil)
+
+        let streamOptions = #"{"object":"error","message":"stream_options: Extra inputs are not permitted","type":"invalid_request_error"}"#
+        #expect(OpenAICompatibleBackend.rejectedParameter(in: Data(streamOptions.utf8), sent: both) == .streamUsage)
+        #expect(OpenAICompatibleBackend.rejectedParameter(in: Data(streamOptions.utf8), sent: [.temperature]) == nil)
+
+        let other = #"{"error":{"message":"The model does not exist."}}"#
+        #expect(OpenAICompatibleBackend.rejectedParameter(in: Data(other.utf8), sent: both) == nil)
+        #expect(OpenAICompatibleBackend.rejectedParameter(in: Data("invalid temperature: only 1 is allowed".utf8), sent: both) == .temperature)
     }
 
     @Test func unknownProviderFallsBackToOpenRouter() {

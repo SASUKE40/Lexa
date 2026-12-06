@@ -37,16 +37,31 @@ struct CLIArgumentsTests {
         #expect(!CodexBackend.arguments(model: "", workspace: "/tmp").contains("-m"))
     }
 
+    @Test func geminiRunsReadOnlyAndHeadless() {
+        let args = GeminiCLIBackend.arguments(model: "flash")
+        #expect(pair(args, "--output-format") == "stream-json")
+        #expect(pair(args, "--approval-mode") == "plan")
+        #expect(pair(args, "--model") == "flash")
+        #expect(args.contains("--skip-trust"))
+        #expect(!args.contains("--prompt") && !args.contains("-p"))
+        #expect(!args.contains("--yolo") && !args.contains("yolo"))
+        #expect(!GeminiCLIBackend.arguments(model: "").contains("--model"))
+    }
+
     @Test func userTextGoesThroughStdinNotArguments() {
         let request = PromptBuilder.request(action: .fix, text: "secret draft", model: "m")
         #expect(!ClaudeCodeBackend.arguments(system: request.system, model: request.model).joined().contains("secret draft"))
         #expect(CodexBackend.prompt(request).contains("<text>\nsecret draft\n</text>"))
+        #expect(!GeminiCLIBackend.arguments(model: request.model).joined().contains("secret draft"))
+        #expect(GeminiCLIBackend.prompt(request).contains("<text>\nsecret draft\n</text>"))
     }
 
     @Test func friendlyErrorsPointToSignIn() {
         #expect(ClaudeCodeBackend.friendly("Invalid API key · Please run /login") == ClaudeCodeBackend.signInMessage)
         #expect(CodexBackend.friendly("Not logged in") == CodexBackend.signInMessage)
         #expect(CodexBackend.friendly("model is not supported").contains("not supported"))
+        #expect(GeminiCLIBackend.friendly("Please set an Auth method in your settings") == GeminiCLIBackend.signInMessage)
+        #expect(GeminiCLIBackend.friendly("").contains("did not send"))
     }
 
     private func pair(_ args: [String], _ flag: String) -> String? {

@@ -121,7 +121,9 @@ private struct ProviderSettingsView: View {
             } else {
                 accountSection
             }
-            modelSection
+            if provider.kind != .appleOnDevice {
+                modelSection
+            }
             testSection
         }
         .settingsPage()
@@ -152,7 +154,7 @@ private struct ProviderSettingsView: View {
 
     @ViewBuilder
     private var accountSection: some View {
-        let showsKey = provider.needsKey || provider.id == Provider.custom.id
+        let showsKey = provider.showsKeyField
         if showsKey || provider.allowsBaseURLEdit {
             Section {
                 if !provider.signIn.isEmpty {
@@ -172,7 +174,7 @@ private struct ProviderSettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if let note = signInNote { Footer(note) }
                     if let url = provider.keyURL {
-                        Link(provider.needsKey ? "Get a free API key ↗" : "Download \(provider.name) ↗", destination: url)
+                        Link(keyLinkTitle, destination: url)
                             .font(.callout)
                     }
                 }
@@ -230,7 +232,7 @@ private struct ProviderSettingsView: View {
                         providerID: provider.id,
                         models: modelChoices,
                         selection: preferences.model(for: provider),
-                        canDownload: !provider.isCLI,
+                        canDownload: provider.canDownloadModels,
                         downloadOnOpen: fetchedModels.isEmpty,
                         isDownloading: isFetching,
                         error: fetchError,
@@ -301,7 +303,19 @@ private struct ProviderSettingsView: View {
     }
 
     private var signInCommand: String {
-        provider.kind == .claudeCLI ? "claude auth login" : "codex login"
+        switch provider.kind {
+        case .claudeCLI: "claude auth login"
+        case .geminiCLI: "gemini"
+        default: "codex login"
+        }
+    }
+
+    private var keyLinkTitle: String {
+        switch provider.group {
+        case .local: "Download \(provider.name) ↗"
+        case .free: "Get a free API key ↗"
+        default: "Get an API key ↗"
+        }
     }
 
     private var modelChoices: [ModelInfo] {

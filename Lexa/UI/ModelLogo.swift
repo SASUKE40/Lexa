@@ -28,6 +28,7 @@ nonisolated enum ModelBrand: String, CaseIterable, Hashable, Sendable {
     case miniMax
     case liquid
     case stepFun
+    case apple
     case generic
 
     /// Detects the brand from a model ID (vendor prefix first, then model family, then provider fallback).
@@ -62,6 +63,20 @@ nonisolated enum ModelBrand: String, CaseIterable, Hashable, Sendable {
         case Provider.lmStudio.id: .lmStudio
         case Provider.codex.id: .openAI
         case Provider.claude.id: .anthropic
+        case Provider.geminiCLI.id: .google
+        case Provider.openAI.id: .openAI
+        case Provider.anthropic.id: .anthropic
+        case Provider.xAI.id: .xAI
+        case Provider.deepSeek.id: .deepSeek
+        case Provider.moonshot.id: .moonshot
+        case Provider.qwen.id: .qwen
+        case Provider.miniMax.id: .miniMax
+        case Provider.perplexity.id: .perplexity
+        case Provider.zai.id: .zhipu
+        case Provider.cohere.id: .cohere
+        case Provider.nvidia.id: .nvidia
+        case Provider.azure.id: .microsoft
+        case Provider.appleOnDevice.id: .apple
         default: .generic
         }
     }
@@ -190,6 +205,7 @@ struct ModelLogo: View {
         case .miniMax: Color(red: 0.95, green: 0.25, blue: 0.37)
         case .liquid: Color(red: 0.04, green: 0.68, blue: 0.82)
         case .stepFun: Color(red: 0.15, green: 0.42, blue: 0.92)
+        case .apple: .primary
         case .generic: .secondary
         }
     }
@@ -504,6 +520,8 @@ nonisolated extension ModelBrand {
                 p.addRect(CGRect(x: ox + u * 2, y: oy, width: u, height: u * 3))
                 return p
             }
+        case .apple:
+            .symbol("apple.logo")
         case .generic:
             .symbol("sparkles")
         }

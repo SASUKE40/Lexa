@@ -119,3 +119,29 @@ struct CodexStreamParserTests {
         #expect(CodexStreamParser.parse(line: #"{"type":"turn.completed","usage":{}}"#) == .done)
     }
 }
+
+struct GeminiStreamParserTests {
+    @Test func parsesAssistantDeltasAndIgnoresTheEchoedPrompt() {
+        #expect(GeminiStreamParser.parse(line: #"{"type":"message","timestamp":"t","role":"assistant","content":"Fixed ","delta":true}"#) == .delta("Fixed "))
+        #expect(GeminiStreamParser.parse(line: #"{"type":"message","timestamp":"t","role":"assistant","content":"All text."}"#) == .snapshot("All text."))
+        #expect(GeminiStreamParser.parse(line: #"{"type":"message","timestamp":"t","role":"user","content":"secret draft"}"#) == .ignore)
+        #expect(GeminiStreamParser.parse(line: #"{"type":"init","timestamp":"t","session_id":"s","model":"flash"}"#) == .ignore)
+        #expect(GeminiStreamParser.parse(line: #"{"type":"tool_use","tool_name":"read_file","tool_id":"1","parameters":{}}"#) == .ignore)
+        #expect(GeminiStreamParser.parse(line: "not json") == .ignore)
+    }
+
+    @Test func parsesResultsWithUsage() {
+        let line = #"{"type":"result","timestamp":"t","status":"success","stats":{"total_tokens":130,"input_tokens":100,"output_tokens":30,"cached":40,"input":60,"duration_ms":900,"tool_calls":0,"models":{}}}"#
+        let parsed = GeminiStreamParser.parseLine(line)
+        #expect(parsed.event == .done)
+        #expect(parsed.usage == TokenUsage(inputTokens: 100, outputTokens: 30, cachedInputTokens: 40))
+        #expect(GeminiStreamParser.isResult(line: line))
+        #expect(!GeminiStreamParser.isResult(line: #"{"type":"message","role":"assistant","content":"\"type\":\"result\"","delta":true}"#))
+    }
+
+    @Test func parsesErrors() {
+        #expect(GeminiStreamParser.parse(line: #"{"type":"result","status":"error","error":{"type":"FatalAuthenticationError","message":"Please sign in"}}"#) == .error("Please sign in"))
+        #expect(GeminiStreamParser.parse(line: #"{"type":"error","severity":"error","message":"Quota exceeded"}"#) == .error("Quota exceeded"))
+        #expect(GeminiStreamParser.parse(line: #"{"type":"error","severity":"warning","message":"Loop detected"}"#) == .ignore)
+    }
+}

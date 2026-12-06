@@ -179,3 +179,48 @@ nonisolated enum CodexStreamParser {
         }
     }
 }
+
+/// `gemini --output-format stream-json` JSONL events.
+nonisolated enum GeminiStreamParser {
+    static func parse(line: String) -> StreamEvent { parseLine(line).event }
+
+    static func parseUsage(line: String) -> TokenUsage? { parseLine(line).usage }
+
+    /// Parses the JSON of a line one time for both the text and the usage.
+    static func parseLine(_ line: String) -> ParsedLine {
+        guard let object = JSONLine.object(line), let type = object["type"] as? String else { return .ignore }
+        return ParsedLine(event: event(object, type: type), usage: type == "result" ? usage(object) : nil)
+    }
+
+    /// True for the `result` line, which is the last line of a headless run.
+    static func isResult(line: String) -> Bool {
+        line.contains(#""result""#) && JSONLine.object(line)?["type"] as? String == "result"
+    }
+
+    private static func event(_ object: [String: Any], type: String) -> StreamEvent {
+        switch type {
+        case "message":
+            guard object["role"] as? String == "assistant", let content = object["content"] as? String else { return .ignore }
+            return object["delta"] as? Bool == true ? .delta(content) : .snapshot(content)
+        case "error":
+            guard object["severity"] as? String == "error" else { return .ignore }
+            return .error(object["message"] as? String ?? "Gemini CLI sent an error.")
+        case "result":
+            if object["status"] as? String == "error" {
+                let message = (object["error"] as? [String: Any])?["message"] as? String
+                return .error(message ?? "The Gemini CLI task stopped.")
+            }
+            return .done
+        default:
+            return .ignore
+        }
+    }
+
+    private static func usage(_ object: [String: Any]) -> TokenUsage? {
+        guard let stats = object["stats"] as? [String: Any] else { return nil }
+        func count(_ key: String) -> Int { Int(JSONLine.nonNegativeDouble(stats[key]) ?? 0) }
+        let usage = TokenUsage(inputTokens: count("input_tokens"), outputTokens: count("output_tokens"),
+                               cachedInputTokens: count("cached"))
+        return usage.isEmpty ? nil : usage
+    }
+}

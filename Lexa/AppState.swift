@@ -326,6 +326,10 @@ final class AppState {
             return ClaudeCodeBackend(model: model, pathOverride: preferences.cliPath(for: provider))
         case .codexCLI:
             return CodexBackend(model: model, pathOverride: preferences.cliPath(for: provider))
+        case .geminiCLI:
+            return GeminiCLIBackend(model: model, pathOverride: preferences.cliPath(for: provider))
+        case .appleOnDevice:
+            return AppleOnDeviceBackend()
         }
     }
 }

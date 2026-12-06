@@ -18,7 +18,8 @@ Lexa is a SwiftUI menu bar app for macOS 26 (or a newer version). It uses Swift 
 ## Project layout
 - `Lexa.xcodeproj` uses **synchronized folders**. Xcode compiles all files in `Lexa/` and `LexaTests/` automatically. Do not edit the pbxproj to add files. A membership exception removes `Lexa/Info.plist` from the resources.
 - The default actor isolation is `MainActor`. Pure types and background types have the `nonisolated` keyword (providers, parsers, diff, CLI runner). Their extensions must also use `nonisolated extension`.
-- `Lexa/Providers`: the `LLMBackend` protocol, `OpenAICompatibleBackend`, `CLI/` (Claude Code and Codex backends that start the CLI of the user), and `StreamParsers.swift`.
+- `Lexa/Providers`: the `LLMBackend` protocol, `OpenAICompatibleBackend`, `AppleOnDeviceBackend` (Foundation Models), `CLI/` (Claude Code, Codex, and Gemini CLI backends that start the CLI of the user), and `StreamParsers.swift`.
+- Most providers are only a `Provider` entry (OpenAI-compatible). Use `keyHeader` for a key that is not a Bearer token, and `editableBaseURL` for account IDs or regions in the URL. If a server sends HTTP 400 about `temperature` or `stream_options`, `OpenAICompatibleBackend` sends the request again without it and remembers this for the model.
 - `Lexa/Writing`: prompts (`WritingAction`), `ResponseCleaner`, and `TextDiff`.
 - `Lexa/System`: Carbon hotkey, `TextBridge` (clipboard), Accessibility, and Keychain.
 - The App Sandbox is off. Synthetic ⌘C/⌘V and the CLI processes do not operate in the sandbox.
