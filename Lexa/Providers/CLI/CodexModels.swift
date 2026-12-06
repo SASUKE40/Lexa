@@ -19,6 +19,12 @@ nonisolated enum CodexModels {
         return models.isEmpty ? fallback : models
     }
 
+    /// The models from the Codex CLI cache, or an empty list if the CLI has not written it.
+    static func cached(cache: URL = cacheURL) -> [String] {
+        guard let data = try? Data(contentsOf: cache) else { return [] }
+        return parse(data)
+    }
+
     static func parse(_ data: Data) -> [String] {
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let entries = object["models"] as? [[String: Any]]

@@ -98,7 +98,7 @@ private struct ProviderSettingsView: View {
                 LabeledContent {
                     Picker("Provider", selection: $preferences.providerID) {
                         ForEach(ProviderGroup.allCases, id: \.self) { group in
-                            Section(group.rawValue) {
+                            Section(group.title) {
                                 ForEach(Provider.all.filter { $0.group == group }) { provider in
                                     Text(provider.name).tag(provider.id)
                                 }

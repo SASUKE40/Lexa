@@ -207,6 +207,40 @@ struct ProviderTests {
         #expect(!Provider.appleOnDevice.isCLI)
     }
 
+    @Test func sharedCatalogLoadsFromTheAppBundle() throws {
+        let data = SharedCatalog.data(named: "providers")
+        let file = try JSONDecoder().decode(ProviderCatalogFile.self, from: data)
+        #expect(file.version == 1)
+        #expect(file.providers.map(\.id) == Provider.all.map(\.id))
+        #expect(Provider.all.count >= 40)
+        // The fallback list for a Mac without the Codex cache must agree with the shared file.
+        #expect(file.providers.first { $0.id == "codex" }?.suggestedModels == CodexModels.fallback)
+    }
+
+    @Test func providerCatalogRejectsUnknownKinds() {
+        let json = #"{"version":1,"providers":[{"id":"x","name":"X","kind":"telepathy","group":"free"}]}"#
+        #expect(throws: (any Error).self) { try ProviderCatalog.decode(Data(json.utf8)) }
+        let minimal = #"{"version":1,"providers":[{"id":"x","name":"X","kind":"openai-compatible","group":"local"}]}"#
+        let decoded = try? ProviderCatalog.decode(Data(minimal.utf8))
+        #expect(decoded?.first?.acceptsStreamUsage == true)
+        #expect(decoded?.first?.signIn.isEmpty == true)
+    }
+
+    @Test func promptCatalogCoversEveryActionAndTone() {
+        let catalog = PromptCatalog.shared
+        for tone in Tone.allCases {
+            #expect(catalog.tones.contains { $0.id == tone.rawValue }, "\(tone)")
+        }
+        for key in ["fix", "improve", "tone", "translate"] {
+            #expect(catalog.actions[key] != nil, "\(key)")
+        }
+        #expect(catalog.actions["tone"]?.instruction.contains("{tone}") == true)
+        #expect(catalog.actions["translate"]?.instruction.contains("{language}") == true)
+        #expect(catalog.textTemplate.contains("{text}"))
+        #expect(WritingAction.languages.first == "English")
+        #expect(PromptBuilder.system(for: .fix).hasPrefix(PromptBuilder.rules + "\n\nTask: "))
+    }
+
     @Test func keyHeaderProvidersAreConfigured() {
         #expect(Provider.anthropic.keyHeader == "x-api-key")
         #expect(Provider.anthropic.extraHeaders["anthropic-version"] != nil)

@@ -46,12 +46,22 @@ The in-app update downloads `Lexa-x.y.z.zip` and compares it with `Lexa-x.y.z.zi
 - **Nous Portal**: Lexa uses the device authorization grant (RFC 8628). Lexa refreshes the token automatically.
 - **GitHub**: Lexa uses the device authorization grant with the Lexa OAuth App, or the token from `gh auth token`.
 
+## Shared catalog
+
+The provider list and the prompts are in `catalog/providers.json` and `catalog/prompts.json`. The Mac app and the Windows and Linux app read the same files.
+
+- To add an OpenAI-compatible provider, add an entry to `catalog/providers.json`. If Swift code refers to the provider, also add a `static let` in `Provider.swift`.
+- `Lexa/Catalog` has symbolic links to the files. Xcode copies them into the app bundle. Do not replace the links with copies.
+- The Go package `catalog` embeds the files (`go test ./...`). CI does the Swift tests and the Go tests.
+- Placeholders in prompts: `{tone}`, `{language}`, and `{text}`.
+
 ## Subscription providers
 
-Lexa starts the signed-in `codex exec` or `claude -p` CLI on your Mac. Lexa sends the text through stdin. The CLI operates in an empty temporary folder, and its tools are disabled.
+Lexa starts the signed-in `codex exec`, `claude -p`, or `gemini` (headless, `--approval-mode plan`) CLI on your Mac. Lexa sends the text through stdin. The CLI operates in an empty temporary folder, and its tools are disabled.
 
 - **ChatGPT**: Lexa uses the first model in the Codex model list (`~/.codex/models_cache.json`).
 - **Claude**: Lexa uses the `opus` alias, which always points to the newest Claude Opus model.
+- **Gemini**: Lexa uses the `flash` alias. The CLI reads the prompt from stdin and sends `stream-json` lines.
 
 ## Performance
 

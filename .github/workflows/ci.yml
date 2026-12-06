@@ -20,3 +20,16 @@ jobs:
       - run: xcodebuild -version
       - run: make test
       - run: make build
+
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./...
+      # The Mac app bundles the shared catalog through these links.
+      - run: test "$(readlink Lexa/Catalog/providers.json)" = ../../catalog/providers.json && test "$(readlink Lexa/Catalog/prompts.json)" = ../../catalog/prompts.json
