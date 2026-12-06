@@ -200,7 +200,11 @@ nonisolated enum ModelList {
 
         static func < (lhs: Self, rhs: Self) -> Bool {
             switch (lhs.releaseDate, rhs.releaseDate) {
-            case let (a?, b?) where a != b: return a > b
+            case let (a?, b?):
+                // Compare timestamps, not `==`: a month date and a day date can have the same timestamp.
+                if a.timestamp != b.timestamp { return a.timestamp > b.timestamp }
+                if lhs.id != rhs.id { return lhs.id < rhs.id }
+                return a.precision == .day && b.precision == .month
             case (_?, nil): return true
             case (nil, _?): return false
             case (nil, nil):
@@ -210,8 +214,6 @@ nonisolated enum ModelList {
                     for (a, b) in zip(lhs.version, rhs.version) where a != b { return a > b }
                     return lhs.version.count > rhs.version.count
                 }
-                return lhs.id < rhs.id
-            default:
                 return lhs.id < rhs.id
             }
         }
