@@ -17,12 +17,12 @@ nonisolated enum TextDiff {
     static func diff(_ old: String, _ new: String) -> [DiffSegment] {
         let a = tokenize(old)
         let b = tokenize(new)
-        var removed = Set<Int>()
-        var inserted = Set<Int>()
+        var removed = [Bool](repeating: false, count: a.count)
+        var inserted = [Bool](repeating: false, count: b.count)
         for change in b.difference(from: a) {
             switch change {
-            case .remove(let offset, _, _): removed.insert(offset)
-            case .insert(let offset, _, _): inserted.insert(offset)
+            case .remove(let offset, _, _): removed[offset] = true
+            case .insert(let offset, _, _): inserted[offset] = true
             }
         }
 
@@ -30,10 +30,10 @@ nonisolated enum TextDiff {
         var i = 0
         var j = 0
         while i < a.count || j < b.count {
-            if i < a.count, removed.contains(i) {
+            if i < a.count, removed[i] {
                 raw.append(DiffSegment(.removed, a[i]))
                 i += 1
-            } else if j < b.count, inserted.contains(j) {
+            } else if j < b.count, inserted[j] {
                 raw.append(DiffSegment(.added, b[j]))
                 j += 1
             } else {
@@ -77,15 +77,18 @@ nonisolated enum TextDiff {
     /// Merges adjacent segments into "removed, then added" runs. Whitespace sitting between
     /// two changes is folded into the run so "teh cat" -> "the dog" reads as one replacement.
     private static func group(_ raw: [DiffSegment]) -> [DiffSegment] {
-        var result: [DiffSegment] = []
+        // Texts grow in place: joining copies of a long unchanged run made this quadratic.
+        var kinds: [DiffSegment.Kind] = []
+        var texts: [String] = []
         var removedRun = ""
         var addedRun = ""
 
         func append(_ segment: DiffSegment) {
-            if let last = result.last, last.kind == segment.kind {
-                result[result.count - 1] = DiffSegment(last.kind, last.text + segment.text)
+            if kinds.last == segment.kind {
+                texts[texts.count - 1] += segment.text
             } else {
-                result.append(segment)
+                kinds.append(segment.kind)
+                texts.append(segment.text)
             }
         }
 
@@ -117,7 +120,7 @@ nonisolated enum TextDiff {
             }
         }
         if !removedRun.isEmpty || !addedRun.isEmpty { flush() }
-        return result
+        return zip(kinds, texts).map { DiffSegment($0, $1) }
     }
 
     private enum CharClass {

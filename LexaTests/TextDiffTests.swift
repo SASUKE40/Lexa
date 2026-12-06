@@ -50,6 +50,13 @@ struct TextDiffTests {
         #expect(TextDiff.newText(TextDiff.diff(old, new)) == new)
     }
 
+    @Test func longUnchangedRunsStayOneSegment() {
+        let text = String(repeating: "Same words here. ", count: 2000)
+        let segments = TextDiff.diff(text + "teh end", text + "the end")
+        #expect(segments.first == DiffSegment(.same, text))
+        #expect(segments.contains(DiffSegment(.added, "the")))
+    }
+
     @Test func tokenizerKeepsContractionsAndSplitsCJK() {
         #expect(TextDiff.tokenize("don't stop!") == ["don't", " ", "stop", "!"])
         #expect(TextDiff.tokenize("我爱你") == ["我", "爱", "你"])
