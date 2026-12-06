@@ -112,6 +112,8 @@ private nonisolated final class ProcessHandle: @unchecked Sendable {
     private var exitStatus: Int32?
     private var waiters: [CheckedContinuation<Int32, Never>] = []
     private var didTimeOut = false
+    /// Set by `terminate()`. A cancel can come before the process starts; then `start()` stops it at once.
+    private var stopRequested = false
 
     init(executable: URL, arguments: [String], workingDirectory: URL?) {
         (stdoutLines, stdoutContinuation) = AsyncStream.makeStream(of: String.self)
@@ -183,6 +185,7 @@ private nonisolated final class ProcessHandle: @unchecked Sendable {
         } catch {
             throw LLMError("Lexa cannot start \(process.executableURL?.path ?? "the process"): \(error.localizedDescription)")
         }
+        if lock.withLock({ stopRequested }) { process.terminate() }
     }
 
     func write(_ text: String) {
@@ -194,7 +197,10 @@ private nonisolated final class ProcessHandle: @unchecked Sendable {
     }
 
     func terminate(timedOut: Bool = false) {
-        lock.withLock { if timedOut { didTimeOut = true } }
+        lock.withLock {
+            if timedOut { didTimeOut = true }
+            stopRequested = true
+        }
         if process.isRunning { process.terminate() }
     }
 
