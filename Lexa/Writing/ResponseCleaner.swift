@@ -3,12 +3,77 @@ import Foundation
 /// Normalizes raw model output into just the revised text.
 nonisolated enum ResponseCleaner {
     /// Removes reasoning blocks. An unterminated block (still streaming) hides everything after it.
+    /// The popup calls this for each streamed update, so it is a linear UTF-8 scan instead of a regex.
+    /// It gives the same result as removing `(?s)<(think|thinking|reasoning)>.*?</\1>`, then everything
+    /// from the first remaining opening tag.
     static func stripThinking(_ text: String) -> String {
-        var out = text.replacing(#/(?s)<(think|thinking|reasoning)>.*?</\1>/#, with: "")
-        if let open = out.firstRange(of: #/(?s)<(think|thinking|reasoning)>.*$/#) {
-            out.removeSubrange(open)
+        guard text.utf8.contains(UInt8(ascii: "<")) else { return text }
+
+        // Pass 1: remove complete blocks. An opening tag without its closing tag stays for now.
+        var out = ""
+        var copyFrom = text.startIndex
+        var index = text.startIndex
+        while let open = text.utf8[index...].firstIndex(of: UInt8(ascii: "<")) {
+            guard let tag = thinkingTag(in: text, at: open) else {
+                index = text.utf8.index(after: open)
+                continue
+            }
+            let bodyStart = text.utf8.index(open, offsetBy: tag.utf8.count + 2)
+            if let close = closingTag(tag, in: text, from: bodyStart) {
+                out += text[copyFrom..<open]
+                copyFrom = close.upperBound
+                index = close.upperBound
+            } else {
+                index = bodyStart
+            }
+        }
+        out = copyFrom == text.startIndex ? text : out + text[copyFrom...]
+
+        // Pass 2: an unterminated block (still streaming) hides everything after it.
+        index = out.startIndex
+        while let open = out.utf8[index...].firstIndex(of: UInt8(ascii: "<")) {
+            if thinkingTag(in: out, at: open) != nil {
+                out.removeSubrange(open...)
+                break
+            }
+            index = out.utf8.index(after: open)
         }
         return out
+    }
+
+    /// The range of `</tag>` at or after `start`.
+    private static func closingTag(_ tag: String, in text: String, from start: String.Index) -> Range<String.Index>? {
+        let utf8 = text.utf8
+        let close = "</\(tag)>".utf8
+        var index = start
+        while let open = utf8[index...].firstIndex(of: UInt8(ascii: "<")) {
+            if utf8[open...].starts(with: close) { return open..<utf8.index(open, offsetBy: close.count) }
+            index = utf8.index(after: open)
+        }
+        return nil
+    }
+
+    private static let thinkingTags = ["think", "thinking", "reasoning"]
+
+    /// The tag name if `text` has `<think>`, `<thinking>` or `<reasoning>` at `index`.
+    private static func thinkingTag(in text: String, at index: String.Index) -> String? {
+        let rest = text.utf8[text.utf8.index(after: index)...]
+        for tag in thinkingTags where rest.starts(with: tag.utf8) {
+            let afterName = rest.index(rest.startIndex, offsetBy: tag.utf8.count)
+            if afterName < rest.endIndex, rest[afterName] == UInt8(ascii: ">") { return tag }
+        }
+        return nil
+    }
+
+    /// The same result as `trimmingCharacters(in: .whitespacesAndNewlines)`, but it only looks at the ends.
+    /// Foundation copies the full string, and the popup trims each streamed update.
+    static func trimmed(_ text: String) -> String {
+        let scalars = text.unicodeScalars
+        let set = CharacterSet.whitespacesAndNewlines
+        guard let first = scalars.firstIndex(where: { !set.contains($0) }) else { return "" }
+        let last = scalars.lastIndex(where: { !set.contains($0) })!
+        if first == scalars.startIndex, scalars.index(after: last) == scalars.endIndex { return text }
+        return String(scalars[first...last])
     }
 
     static func clean(_ output: String, original: String) -> String {
@@ -45,7 +110,5 @@ nonisolated enum ResponseCleaner {
         line.wholeMatch(of: #/(?i)\s*(sure|certainly|of course|okay|ok|here(['’]s| is| are)|corrected|revised|improved|rewritten|translated|translation|fixed|edited|updated)\b.{0,80}:\s*/#) != nil
     }
 
-    private static func trim(_ text: String) -> String {
-        text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    private static func trim(_ text: String) -> String { trimmed(text) }
 }

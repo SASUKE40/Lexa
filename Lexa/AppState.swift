@@ -20,7 +20,8 @@ final class AppState {
     var phase: Phase = .idle
     var action: WritingAction = .fix
     var original = ""
-    var output = ""
+    /// The streamed text with reasoning removed, as the popup shows it. Updated at most once per frame.
+    private(set) var liveText = ""
     var result = ""
     var segments: [DiffSegment] = []
     var lastUsage: TokenUsage?
@@ -36,10 +37,15 @@ final class AppState {
     @ObservationIgnored private lazy var settingsWindow = SettingsWindowController(state: self)
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var apiKeys: [String: String] = [:]
+    /// Raw model output. Not observed: streaming updates reach the view through `liveText`.
+    @ObservationIgnored private var output = ""
+    @ObservationIgnored private var lastPublish = ContinuousClock.now - .seconds(1)
+    @ObservationIgnored private var publishTask: Task<Void, Never>?
+    /// Fast providers send hundreds of chunks each second. The popup redraws at most this often.
+    private static let streamFrame: Duration = .milliseconds(33)
 
     var provider: Provider { preferences.provider }
     var model: String { preferences.model(for: provider) }
-    var liveText: String { ResponseCleaner.stripThinking(output).trimmingCharacters(in: .whitespacesAndNewlines) }
     var isUnchanged: Bool { phase == .done && result == original }
     var hasSelection: Bool { !original.isEmpty }
 
@@ -125,7 +131,7 @@ final class AppState {
         guard hasSelection else { return }
         task?.cancel()
         self.action = action
-        output = ""
+        clearStream()
         result = ""
         segments = []
         lastUsage = nil
@@ -142,12 +148,13 @@ final class AppState {
                 var reportedUsage: TokenUsage?
                 for try await update in backend.stream(request) {
                     switch update {
-                    case .append(let text): output += text
-                    case .replace(let text): output = text
+                    case .append(let text): receive(text, replacing: false)
+                    case .replace(let text): receive(text, replacing: true)
                     case .usage(let u): reportedUsage = u
                     }
                 }
                 try Task.checkCancellation()
+                publishStream()
                 let cleaned = ResponseCleaner.clean(output, original: original)
                 guard !cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                     throw LLMError("The model sent an empty result. Try again, or select a different model.")
@@ -204,12 +211,44 @@ final class AppState {
     private func reset(phase: Phase) {
         self.phase = phase
         original = ""
-        output = ""
+        clearStream()
         result = ""
         segments = []
         lastUsage = nil
         clipboardCandidate = nil
         copied = false
+    }
+
+    // MARK: - Streaming
+
+    private func receive(_ text: String, replacing: Bool) {
+        if replacing { output = text } else { output += text }
+        if ContinuousClock.now - lastPublish >= Self.streamFrame {
+            publishStream()
+        } else if publishTask == nil {
+            let deadline = lastPublish + Self.streamFrame
+            publishTask = Task { [weak self] in
+                try? await Task.sleep(until: deadline)
+                guard !Task.isCancelled else { return }
+                self?.publishStream()
+            }
+        }
+    }
+
+    private func publishStream() {
+        publishTask?.cancel()
+        publishTask = nil
+        lastPublish = .now
+        let live = ResponseCleaner.trimmed(ResponseCleaner.stripThinking(output))
+        if live != liveText { liveText = live }
+    }
+
+    private func clearStream() {
+        publishTask?.cancel()
+        publishTask = nil
+        output = ""
+        liveText = ""
+        lastPublish = .now - .seconds(1)
     }
 
     // MARK: - Settings & permissions

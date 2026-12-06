@@ -12,6 +12,22 @@ struct ResponseCleanerTests {
         #expect(ResponseCleaner.stripThinking("Done <thinking>a</thinking>text") == "Done text")
     }
 
+    @Test func stripThinkingMatchesTheRegexRules() {
+        #expect(ResponseCleaner.stripThinking("No tags < here > at all") == "No tags < here > at all")
+        #expect(ResponseCleaner.stripThinking("<think>a</thinking>b") == "")
+        #expect(ResponseCleaner.stripThinking("<think>a</think>b<reasoning>c</reasoning>d") == "bd")
+        #expect(ResponseCleaner.stripThinking("x<think> open <thinking>t</thinking> y") == "x")
+        #expect(ResponseCleaner.stripThinking("a<thi") == "a<thi")
+        #expect(ResponseCleaner.stripThinking("<thi<think>x</think>nk>rest") == "")
+        #expect(ResponseCleaner.stripThinking("é<think>😀</think>ü") == "éü")
+    }
+
+    @Test func trimmedMatchesFoundation() {
+        for text in ["", "   ", " a ", "\n\ta b\r\n", "\u{00A0}x\u{3000}", "e\u{301} ", "\u{200B}x", "plain"] {
+            #expect(ResponseCleaner.trimmed(text) == text.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
+
     @Test func stripsCodeFences() {
         #expect(ResponseCleaner.clean("```\nHello there.\n```", original: "hello there") == "Hello there.")
         #expect(ResponseCleaner.clean("```text\nHello there.\n```", original: "hello there") == "Hello there.")
