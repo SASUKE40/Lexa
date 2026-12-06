@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 nonisolated struct OpenAICompatibleBackend: LLMBackend {
     let provider: Provider
@@ -15,6 +16,24 @@ nonisolated struct OpenAICompatibleBackend: LLMBackend {
         while base.hasSuffix("/") { base.removeLast() }
         guard !base.isEmpty else { return nil }
         return URL(string: base + "/" + path)
+    }
+
+    private static let lastPreconnect = OSAllocatedUnfairLock(initialState: [String: ContinuousClock.Instant]())
+
+    /// Sends a small HEAD request to the server, so that `URLSession.shared` has an open connection
+    /// (DNS, TCP, and TLS done) when the chat request starts. It sends no credentials and no user text.
+    static func preconnect(baseURL: String) {
+        guard let url = endpoint(baseURL, ""), let host = url.host() else { return }
+        let now = ContinuousClock.now
+        let isRecent = lastPreconnect.withLock { last in
+            if let previous = last[host], now - previous < .seconds(20) { return true }
+            last[host] = now
+            return false
+        }
+        guard !isRecent else { return }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        request.httpMethod = "HEAD"
+        URLSession.shared.dataTask(with: request).resume()
     }
 
     func stream(_ request: LLMRequest) -> AsyncThrowingStream<TextUpdate, Error> {

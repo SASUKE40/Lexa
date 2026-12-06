@@ -15,6 +15,9 @@ final class TextBridge {
     ]
 
     private(set) var sourceApp: NSRunningApplication?
+    /// The Copy menu item found in the last search. Each Accessibility read is a round trip to the other app,
+    /// and the full menu search reads every item of the Apple, app, and File menus first.
+    private var copyMenuItem: (pid: pid_t, item: AXUIElement)?
 
     func captureSelection() async -> String? {
         sourceApp = await resolveSourceApp()
@@ -38,7 +41,7 @@ final class TextBridge {
         // 2. Trigger the app's native Edit → Copy menu item via Accessibility.
         //    Works in Cocoa apps and terminals even while Option from ⌥⌘G is still held.
         if let pid, triggerMenuShortcut(pid: pid, cmdChar: "C") {
-            if let text = await waitForClipboardText(pasteboard, after: before, attempts: 10, interval: .milliseconds(15)) {
+            if let text = await waitForClipboardText(pasteboard, after: before, attempts: 30, interval: .milliseconds(5)) {
                 Self.log.info("captureSelection hit AX menu Copy len=\(text.count)")
                 snapshot.restore(to: pasteboard)
                 return text
@@ -52,7 +55,7 @@ final class TextBridge {
         //    then send a full ⌘C key chord (with Command flagsChanged when needed).
         await waitForConflictingModifiersToRelease()
         await postCommandKey(CGKeyCode(kVK_ANSI_C))
-        if let text = await waitForClipboardText(pasteboard, after: before, attempts: 20, interval: .milliseconds(18)) {
+        if let text = await waitForClipboardText(pasteboard, after: before, attempts: 72, interval: .milliseconds(5)) {
             Self.log.info("captureSelection hit synthetic Cmd+C len=\(text.count)")
             snapshot.restore(to: pasteboard)
             return text
@@ -116,8 +119,9 @@ final class TextBridge {
         attempts: Int,
         interval: Duration
     ) async -> String? {
-        for _ in 0..<attempts {
-            try? await Task.sleep(for: interval)
+        // The AX menu press usually returns after the app copied, so look before the first wait.
+        for attempt in 0...attempts {
+            if attempt > 0 { try? await Task.sleep(for: interval) }
             if pasteboard.changeCount != changeCount {
                 return pasteboard.string(forType: .string)
             }
@@ -174,13 +178,18 @@ final class TextBridge {
     /// Finds a Command-only menu item (e.g. `⌘C` Copy) in the app's menu bar—
     /// independent of system language—and presses it.
     private func triggerMenuShortcut(pid: pid_t, cmdChar: String) -> Bool {
+        if let cached = copyMenuItem, cached.pid == pid, isEnabledShortcut(cached.item, cmdChar: cmdChar) {
+            return AXUIElementPerformAction(cached.item, kAXPressAction as CFString) == .success
+        }
+        copyMenuItem = nil
+
         let app = AXUIElementCreateApplication(pid)
         guard let menuBar = axElement(app, kAXMenuBarAttribute),
               let menuBarItems = axElements(menuBar, kAXChildrenAttribute)
         else { return false }
 
         var fallbackItem: AXUIElement?
-        for menuBarItem in menuBarItems {
+        for menuBarItem in Self.editMenuFirst(menuBarItems) {
             guard let submenus = axElements(menuBarItem, kAXChildrenAttribute),
                   let submenu = submenus.first,
                   let items = axElements(submenu, kAXChildrenAttribute)
@@ -193,6 +202,7 @@ final class TextBridge {
                 let modifiers = axInt(item, kAXMenuItemCmdModifiersAttribute) ?? 0
                 guard modifiers == 0 else { continue }
                 if axBool(item, kAXEnabledAttribute) != false {
+                    copyMenuItem = (pid, item)
                     return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
                 }
                 fallbackItem = fallbackItem ?? item
@@ -203,6 +213,22 @@ final class TextBridge {
             return AXUIElementPerformAction(fallbackItem, kAXPressAction as CFString) == .success
         }
         return false
+    }
+
+    /// The Edit menu is almost always the fourth menu (Apple, app, File, Edit), or the third if there is no File menu.
+    /// Search those first, then the others in their usual order.
+    nonisolated static func editMenuFirst<T>(_ items: [T]) -> [T] {
+        let first = [3, 2].filter { $0 < items.count }
+        return first.map { items[$0] } + items.indices.filter { !first.contains($0) }.map { items[$0] }
+    }
+
+    /// True if the cached item still is an enabled Command-only shortcut for `cmdChar`.
+    private func isEnabledShortcut(_ item: AXUIElement, cmdChar: String) -> Bool {
+        guard let key = axString(item, kAXMenuItemCmdCharAttribute),
+              key.caseInsensitiveCompare(cmdChar) == .orderedSame,
+              (axInt(item, kAXMenuItemCmdModifiersAttribute) ?? 0) == 0
+        else { return false }
+        return axBool(item, kAXEnabledAttribute) != false
     }
 
     private func readSelectedTextViaAccessibility(pid: pid_t?) -> String? {

@@ -81,6 +81,11 @@ final class SuggestionPanelController {
 
     var isVisible: Bool { panel.isVisible }
 
+    /// Lays out the SwiftUI content one time while the panel is hidden, so the first popup opens faster.
+    func prepare() {
+        panel.contentView?.layoutSubtreeIfNeeded()
+    }
+
     func show() {
         if !panel.isVisible {
             let mouse = NSEvent.mouseLocation

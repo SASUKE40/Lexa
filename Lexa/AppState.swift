@@ -62,6 +62,14 @@ final class AppState {
             preferences.hasCompletedSetup = true
             showSettings()
         }
+        // Build the popup and find the CLI after launch, so the first shortcut press does not wait for them.
+        Task {
+            panel.prepare()
+            if provider.isCLI {
+                let name = provider.executable, path = preferences.cliPath(for: provider)
+                Task.detached(priority: .utility) { _ = await CLILocator.locate(name, override: path) }
+            }
+        }
         #if DEBUG
         if let index = CommandLine.arguments.firstIndex(of: "--demo") {
             let next = CommandLine.arguments.dropFirst(index + 1).first.flatMap { $0.hasPrefix("--") ? nil : $0 }
@@ -91,6 +99,7 @@ final class AppState {
 
     private func captureAndRun(delay: Duration) async {
         task?.cancel()
+        preconnect()
         if panel.isVisible {
             panel.close()
             try? await Task.sleep(for: .milliseconds(120))
@@ -116,6 +125,14 @@ final class AppState {
         original = text
         panel.show()
         if preferences.autoRun { run(preferences.defaultAction) }
+    }
+
+    /// Opens the connection to the provider while Lexa reads the selection. Then the request does not wait
+    /// for DNS, TCP, and TLS.
+    private func preconnect() {
+        let provider = provider
+        guard provider.kind == .openAICompatible, provider.group != .local else { return }
+        OpenAICompatibleBackend.preconnect(baseURL: preferences.baseURL(for: provider))
     }
 
     func useClipboard() {

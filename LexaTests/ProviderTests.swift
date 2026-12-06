@@ -251,6 +251,13 @@ struct ProviderTests {
         #expect(Keychain.readLocal("gemini", from: file) == nil)
     }
 
+    @Test func textBridgeSearchesTheEditMenuFirst() {
+        #expect(TextBridge.editMenuFirst(["Apple", "App", "File", "Edit", "View"]) == ["Edit", "File", "Apple", "App", "View"])
+        #expect(TextBridge.editMenuFirst(["Apple", "App", "Edit"]) == ["Edit", "Apple", "App"])
+        #expect(TextBridge.editMenuFirst(["Only"]) == ["Only"])
+        #expect(TextBridge.editMenuFirst([String]()).isEmpty)
+    }
+
     @Test func textBridgeDetectsConflictingModifiersAndSlicesUTF16Safely() {
         #expect(TextBridge.hasConflictingModifiers(.maskAlternate))
         #expect(TextBridge.hasConflictingModifiers([.maskCommand, .maskAlternate]))
