@@ -7,7 +7,6 @@
   --line: rgba(255, 255, 255, 0.1);
   --line-strong: rgba(255, 255, 255, 0.18);
   --glass: rgba(19, 24, 42, 0.62);
-  --glass-strong: rgba(23, 29, 52, 0.8);
   --glass-specular: rgba(255, 255, 255, 0.14);
   --spotlight: rgba(130, 165, 255, 0.12);
   --glass-shadow:
@@ -29,7 +28,6 @@
   --badge-border: rgba(122, 138, 255, 0.3);
   --accent-grad: linear-gradient(125deg, #6272ff 0%, #379dff 55%, #27c8d6 100%);
   --accent-text: linear-gradient(120deg, #b8c4ff 0%, #63d8ff 60%, #44e2d8 100%);
-  --blue: #5869ff;
   --teal: #27c5d4;
   --orb-1: rgba(88, 105, 255, 0.24);
   --orb-2: rgba(39, 197, 212, 0.14);
@@ -62,7 +60,6 @@
   --ease-bounce: cubic-bezier(0.32, 0.96, 0.36, 1.04);
   --radius-lg: 26px;
   --radius-md: 20px;
-  --radius-sm: 13px;
   color-scheme: dark;
 }
 
@@ -76,7 +73,6 @@
     --line: rgba(16, 21, 40, 0.09);
     --line-strong: rgba(16, 21, 40, 0.16);
     --glass: rgba(255, 255, 255, 0.74);
-    --glass-strong: rgba(255, 255, 255, 0.88);
     --glass-specular: rgba(255, 255, 255, 0.96);
     --spotlight: rgba(74, 108, 255, 0.09);
     --glass-shadow:
@@ -138,7 +134,6 @@
   --line: rgba(16, 21, 40, 0.09);
   --line-strong: rgba(16, 21, 40, 0.16);
   --glass: rgba(255, 255, 255, 0.74);
-  --glass-strong: rgba(255, 255, 255, 0.88);
   --glass-specular: rgba(255, 255, 255, 0.96);
   --spotlight: rgba(74, 108, 255, 0.09);
   --glass-shadow:
