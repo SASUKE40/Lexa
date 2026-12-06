@@ -10,10 +10,17 @@ nonisolated enum StreamEvent: Equatable, Sendable {
     case ignore
 }
 
+/// One parsed stream line: the text event and any token usage in the same JSON object.
+nonisolated struct ParsedLine: Sendable {
+    var event: StreamEvent
+    var usage: TokenUsage?
+
+    static let ignore = ParsedLine(event: .ignore)
+}
+
 nonisolated enum JSONLine {
     static func object(_ text: some StringProtocol) -> [String: Any]? {
-        guard let data = String(text).data(using: .utf8) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
     }
 
     /// Extracts a human-readable error from common API error shapes.
@@ -48,14 +55,18 @@ nonisolated enum JSONLine {
 
 /// OpenAI-compatible `/chat/completions` server-sent events.
 nonisolated enum OpenAIStreamParser {
-    static func parse(line: String) -> StreamEvent {
+    static func parse(line: String) -> StreamEvent { parseLine(line).event }
+
+    /// Parses the JSON of a line one time for both the text and the usage.
+    static func parseLine(_ line: String) -> ParsedLine {
         let line = line.trimmingCharacters(in: .whitespaces)
         guard line.hasPrefix("data:") else { return .ignore }
         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-        if payload == "[DONE]" { return .done }
+        if payload == "[DONE]" { return ParsedLine(event: .done) }
         guard let object = JSONLine.object(payload) else { return .ignore }
-        if let message = JSONLine.errorMessage(object) { return .error(message) }
-        return content(object, delta: true)
+        let usage = UsageParser.parse(object)
+        if let message = JSONLine.errorMessage(object) { return ParsedLine(event: .error(message), usage: usage) }
+        return ParsedLine(event: content(object, delta: true), usage: usage)
     }
 
     /// A non-streaming JSON response body.
@@ -67,13 +78,7 @@ nonisolated enum OpenAIStreamParser {
         return content(object, delta: false)
     }
 
-    static func parseUsage(line: String) -> TokenUsage? {
-        let line = line.trimmingCharacters(in: .whitespaces)
-        guard line.hasPrefix("data:") else { return nil }
-        let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-        guard payload != "[DONE]", let object = JSONLine.object(payload) else { return nil }
-        return UsageParser.parse(object)
-    }
+    static func parseUsage(line: String) -> TokenUsage? { parseLine(line).usage }
 
     static func parseUsage(body: Data) -> TokenUsage? {
         guard let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else { return nil }
@@ -94,8 +99,22 @@ nonisolated enum OpenAIStreamParser {
 
 /// `claude -p --output-format stream-json --include-partial-messages`.
 nonisolated enum ClaudeStreamParser {
-    static func parse(line: String) -> StreamEvent {
+    static func parse(line: String) -> StreamEvent { parseLine(line).event }
+
+    static func parseUsage(line: String) -> TokenUsage? { parseLine(line).usage }
+
+    /// Parses the JSON of a line one time for both the text and the usage.
+    static func parseLine(_ line: String) -> ParsedLine {
         guard let object = JSONLine.object(line), let type = object["type"] as? String else { return .ignore }
+        return ParsedLine(event: event(object, type: type), usage: type == "result" ? UsageParser.parse(object) : nil)
+    }
+
+    /// True for the `result` line, after which the CLI sends nothing more that Lexa uses.
+    static func isResult(line: String) -> Bool {
+        line.contains(#""type":"result""#) && JSONLine.object(line)?["type"] as? String == "result"
+    }
+
+    private static func event(_ object: [String: Any], type: String) -> StreamEvent {
         switch type {
         case "stream_event":
             guard let event = object["event"] as? [String: Any],
@@ -120,17 +139,26 @@ nonisolated enum ClaudeStreamParser {
             return .ignore
         }
     }
-
-    static func parseUsage(line: String) -> TokenUsage? {
-        guard let object = JSONLine.object(line), object["type"] as? String == "result" else { return nil }
-        return UsageParser.parse(object)
-    }
 }
 
 /// `codex exec --json` JSONL events.
 nonisolated enum CodexStreamParser {
-    static func parse(line: String) -> StreamEvent {
+    static func parse(line: String) -> StreamEvent { parseLine(line).event }
+
+    static func parseUsage(line: String) -> TokenUsage? { parseLine(line).usage }
+
+    /// Parses the JSON of a line one time for both the text and the usage.
+    static func parseLine(_ line: String) -> ParsedLine {
         guard let object = JSONLine.object(line), let type = object["type"] as? String else { return .ignore }
+        return ParsedLine(event: event(object, type: type), usage: type == "turn.completed" ? UsageParser.parse(object) : nil)
+    }
+
+    /// True for the `turn.completed` line, after which the CLI sends nothing more that Lexa uses.
+    static func isTurnCompleted(line: String) -> Bool {
+        line.contains(#""turn.completed""#) && JSONLine.object(line)?["type"] as? String == "turn.completed"
+    }
+
+    private static func event(_ object: [String: Any], type: String) -> StreamEvent {
         switch type {
         case "item.completed", "item.updated":
             guard let item = object["item"] as? [String: Any],
@@ -149,10 +177,5 @@ nonisolated enum CodexStreamParser {
         default:
             return .ignore
         }
-    }
-
-    static func parseUsage(line: String) -> TokenUsage? {
-        guard let object = JSONLine.object(line), object["type"] as? String == "turn.completed" else { return nil }
-        return UsageParser.parse(object)
     }
 }

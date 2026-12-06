@@ -32,13 +32,15 @@ nonisolated struct ClaudeCodeBackend: LLMBackend {
                 throw LLMError(Self.missingMessage)
             }
             let lines = CLIRunner.lines(executable, Self.arguments(system: request.system, model: request.model),
-                                        stdin: request.user, workingDirectory: CLILocator.workspace)
+                                        stdin: request.user, workingDirectory: CLILocator.workspace,
+                                        isFinal: ClaudeStreamParser.isResult)
             do {
                 for try await line in lines {
-                    if let usage = ClaudeStreamParser.parseUsage(line: line) {
+                    let parsed = ClaudeStreamParser.parseLine(line)
+                    if let usage = parsed.usage {
                         continuation.yield(.usage(usage))
                     }
-                    switch ClaudeStreamParser.parse(line: line) {
+                    switch parsed.event {
                     case .delta(let text): continuation.yield(.append(text))
                     case .snapshot(let text), .final(let text): continuation.yield(.replace(text))
                     case .error(let message): throw LLMError(Self.friendly(message))

@@ -38,15 +38,17 @@ nonisolated struct CodexBackend: LLMBackend {
             }
             let workspace = CLILocator.workspace
             let lines = CLIRunner.lines(executable, Self.arguments(model: request.model, workspace: workspace.path),
-                                        stdin: Self.prompt(request), workingDirectory: workspace)
+                                        stdin: Self.prompt(request), workingDirectory: workspace,
+                                        isFinal: CodexStreamParser.isTurnCompleted)
             var lastError: String?
             var gotText = false
             do {
                 for try await line in lines {
-                    if let usage = CodexStreamParser.parseUsage(line: line) {
+                    let parsed = CodexStreamParser.parseLine(line)
+                    if let usage = parsed.usage {
                         continuation.yield(.usage(usage))
                     }
-                    switch CodexStreamParser.parse(line: line) {
+                    switch parsed.event {
                     case .delta(let text):
                         continuation.yield(.append(text))
                         gotText = true

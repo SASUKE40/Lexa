@@ -82,6 +82,24 @@ struct RealCLIOutputTests {
     }
 }
 
+struct SingleParseTests {
+    @Test func parseLineGivesEventAndUsageTogether() {
+        let line = #"data: {"choices":[{"delta":{"content":"Hi"}}],"usage":{"prompt_tokens":3,"completion_tokens":1}}"#
+        let parsed = OpenAIStreamParser.parseLine(line)
+        #expect(parsed.event == .delta("Hi"))
+        #expect(parsed.usage == TokenUsage(inputTokens: 3, outputTokens: 1))
+        #expect(OpenAIStreamParser.parseLine("data: [DONE]").event == .done)
+    }
+
+    @Test func detectsTheFinalCLILines() {
+        #expect(ClaudeStreamParser.isResult(line: #"{"type":"result","subtype":"success","result":"Done."}"#))
+        #expect(!ClaudeStreamParser.isResult(line: #"{"type":"assistant","message":{"content":[{"type":"text","text":"\"type\":\"result\""}]}}"#))
+        #expect(!ClaudeStreamParser.isResult(line: #"{"type":"system","subtype":"init"}"#))
+        #expect(CodexStreamParser.isTurnCompleted(line: #"{"type":"turn.completed","usage":{"input_tokens":1}}"#))
+        #expect(!CodexStreamParser.isTurnCompleted(line: #"{"type":"item.completed","item":{"type":"agent_message","text":"turn.completed"}}"#))
+    }
+}
+
 struct CodexStreamParserTests {
     @Test func parsesAgentMessages() {
         let line = #"{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"Fixed text."}}"#

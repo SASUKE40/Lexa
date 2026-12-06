@@ -62,25 +62,36 @@ nonisolated enum CLIRunner {
     }
 
     /// Streams stdout lines; finishes with `CLIProcessError` on a non-zero exit.
+    ///
+    /// When `isFinal` returns true for a line, the stream finishes at once. The CLIs print their
+    /// result and then take more time to exit (telemetry, cleanup), and the user does not have to wait for that.
+    /// The process then exits by itself; the timeout still applies.
     static func lines(
         _ executable: URL,
         _ arguments: [String],
         stdin: String? = nil,
         workingDirectory: URL? = nil,
-        timeout: Duration = .seconds(120)
+        timeout: Duration = .seconds(120),
+        isFinal: @escaping @Sendable (String) -> Bool = { _ in false }
     ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     let result = try await run(executable, arguments, stdin: stdin, workingDirectory: workingDirectory,
-                                               timeout: timeout) { continuation.yield($0) }
+                                               timeout: timeout) { line in
+                        continuation.yield(line)
+                        if isFinal(line) { continuation.finish() }
+                    }
                     if result.status != 0 { throw CLIProcessError(result: result) }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
                 }
             }
-            continuation.onTermination = { _ in task.cancel() }
+            continuation.onTermination = { termination in
+                // After an early finish, let the process exit by itself instead of killing it.
+                if case .cancelled = termination { task.cancel() }
+            }
         }
     }
 }

@@ -36,10 +36,11 @@ nonisolated struct OpenAICompatibleBackend: LLMBackend {
             let contentType = http?.value(forHTTPHeaderField: "Content-Type") ?? ""
             if contentType.contains("text/event-stream") {
                 lines: for try await line in bytes.lines {
-                    if let usage = OpenAIStreamParser.parseUsage(line: line) {
+                    let parsed = OpenAIStreamParser.parseLine(line)
+                    if let usage = parsed.usage {
                         continuation.yield(.usage(usage))
                     }
-                    switch OpenAIStreamParser.parse(line: line) {
+                    switch parsed.event {
                     case .delta(let text): continuation.yield(.append(text))
                     case .snapshot(let text), .final(let text): continuation.yield(.replace(text))
                     case .error(let message): throw LLMError(message)

@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Finds CLI binaries. GUI apps don't inherit the shell PATH, so we check common install
 /// locations and finally ask a login shell.
@@ -35,12 +36,26 @@ nonisolated enum CLILocator {
         return parts.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ":")
     }
 
+    /// Paths found before. The login-shell lookup can take a second with a large shell setup,
+    /// and each action used to start it again.
+    private static let found = OSAllocatedUnfairLock(initialState: [String: URL]())
+
     static func locate(_ name: String, override: String = "") async -> URL? {
         let fm = FileManager.default
         let custom = (override as NSString).expandingTildeInPath.trimmingCharacters(in: .whitespaces)
         if !custom.isEmpty {
             return fm.isExecutableFile(atPath: custom) ? URL(fileURLWithPath: custom) : nil
         }
+        if let cached = found.withLock({ $0[name] }), fm.isExecutableFile(atPath: cached.path) {
+            return cached
+        }
+        let url = await search(name)
+        found.withLock { $0[name] = url }
+        return url
+    }
+
+    private static func search(_ name: String) async -> URL? {
+        let fm = FileManager.default
         for directory in searchDirectories {
             let path = "\(directory)/\(name)"
             if fm.isExecutableFile(atPath: path) { return URL(fileURLWithPath: path) }

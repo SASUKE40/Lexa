@@ -92,6 +92,17 @@ struct CLIRunnerTests {
         #expect(Date().timeIntervalSince(start) < 5)
     }
 
+    @Test func finishesAtTheFinalLineWithoutWaitingForExit() async throws {
+        let sh = URL(fileURLWithPath: "/bin/sh")
+        let start = Date()
+        var lines: [String] = []
+        for try await line in CLIRunner.lines(sh, ["-c", "echo one; echo done; sleep 3"], isFinal: { $0 == "done" }) {
+            lines.append(line)
+        }
+        #expect(lines == ["one", "done"])
+        #expect(Date().timeIntervalSince(start) < 2)
+    }
+
     @Test func locatesSystemBinaries() async {
         #expect(await CLILocator.locate("sh")?.path.hasSuffix("/sh") == true)
         #expect(await CLILocator.locate("definitely-not-a-real-binary-lexa") == nil)
