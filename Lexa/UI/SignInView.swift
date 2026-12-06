@@ -137,6 +137,7 @@ struct ProviderSignInView: View {
                     phase = .device(authorization, method)
                     NSWorkspace.shared.open(authorization.verificationURLComplete ?? authorization.verificationURL)
                     try await NousOAuth.completeSignIn(authorization)
+                    try Task.checkCancellation()
                     nousSignedIn = true
                     phase = .done("Signed in to Nous Portal.")
                     onSignedIn()
@@ -159,6 +160,9 @@ struct ProviderSignInView: View {
     }
 
     private func save(_ key: String, message: String) {
+        // The user can press Cancel, or select a different provider, while the last request is
+        // in flight. A late result must not go into the API key field of the new provider.
+        guard !Task.isCancelled else { return }
         apiKey = key
         state.setAPIKey(key, for: provider)
         phase = .done(message)

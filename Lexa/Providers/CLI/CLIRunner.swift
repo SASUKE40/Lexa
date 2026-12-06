@@ -179,7 +179,16 @@ private nonisolated final class ProcessHandle: @unchecked Sendable {
         lock.withLock { String(decoding: stderrData, as: UTF8.self) }
     }
 
+    /// Invariant: once `terminate()` is called, the child does not keep running, and a child is not
+    /// started at all after a cancel. `terminate()` sets `stopRequested` before it reads
+    /// `isRunning`; `start()` reads the flag before and after `Process.run()`. So either `start()`
+    /// sees the flag, or `terminate()` runs after `run()` returned and sees a running process.
     func start() throws {
+        if lock.withLock({ stopRequested }) {
+            // Do not start a CLI (and use the quota of the user) for a run that is already cancelled.
+            stdoutContinuation.finish()
+            throw CancellationError()
+        }
         do {
             try process.run()
         } catch {

@@ -76,16 +76,51 @@ nonisolated enum ResponseCleaner {
         return String(scalars[first...last])
     }
 
+    /// Removes only the closed reasoning blocks at the start of the text (after whitespace).
+    static func stripLeadingThinking(_ text: String) -> String {
+        var start = text.startIndex
+        while true {
+            let open = text.unicodeScalars[start...].firstIndex { !CharacterSet.whitespacesAndNewlines.contains($0) } ?? text.endIndex
+            guard open < text.endIndex, text.utf8[open] == UInt8(ascii: "<"),
+                  let tag = thinkingTag(in: text, at: open),
+                  let close = closingTag(tag, in: text, from: text.utf8.index(open, offsetBy: tag.utf8.count + 2))
+            else { return String(text[start...]) }
+            start = close.upperBound
+        }
+    }
+
+    /// The index of the first `<think>`, `<thinking>` or `<reasoning>` in `text`.
+    private static func firstThinkingTag(in text: String) -> String.Index? {
+        var index = text.startIndex
+        while let open = text.utf8[index...].firstIndex(of: UInt8(ascii: "<")) {
+            if thinkingTag(in: text, at: open) != nil { return open }
+            index = text.utf8.index(after: open)
+        }
+        return nil
+    }
+
+    /// Invariant: `clean(original, original) == original`, so an answer that changes nothing shows
+    /// as "no changes" and Replace does not change the text of the user. Each step is skipped when
+    /// the original itself has the pattern that the step removes.
     static func clean(_ output: String, original: String) -> String {
-        var text = trim(stripThinking(output))
         let trimmedOriginal = trim(original)
+        // Text about LLMs can contain "<think>" itself. Then remove only the leading reasoning
+        // blocks, which reasoning models put before the answer, and keep the tags of the user.
+        // If the original starts with such a tag, remove nothing.
+        let thinking: String
+        switch firstThinkingTag(in: trimmedOriginal) {
+        case nil: thinking = stripThinking(output)
+        case trimmedOriginal.startIndex: thinking = output
+        default: thinking = stripLeadingThinking(output)
+        }
+        var text = trim(thinking)
 
         if !trimmedOriginal.hasPrefix("```"),
            let match = text.wholeMatch(of: #/(?s)```[\w+-]*[ \t]*\n(.*?)\n?```/#) {
             text = trim(String(match.1))
         }
 
-        if text.hasPrefix("<text>"), text.hasSuffix("</text>") {
+        if text.hasPrefix("<text>"), text.hasSuffix("</text>"), !trimmedOriginal.hasPrefix("<text>") {
             text = trim(String(text.dropFirst(6).dropLast(7)))
         }
 

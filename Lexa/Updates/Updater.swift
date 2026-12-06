@@ -19,6 +19,7 @@ final class Updater {
     }
 
     @ObservationIgnored private var loop: Task<Void, Never>?
+    @ObservationIgnored private var search: Task<Void, Never>?
     private static let lastSearchKey = "lastUpdateSearch"
     private static let interval: TimeInterval = 24 * 60 * 60
 
@@ -48,20 +49,35 @@ final class Updater {
         }
     }
 
+    /// Only one search runs at a time. A second call waits for the search in flight.
+    /// A search never changes `.installing`: two overlapping searches (the daily search and a
+    /// click on "Find Updates") could otherwise set `.available` again during an install, and a
+    /// second click on "Install" then starts a second install in the same folder.
     func find() async {
         if case .installing = status { return }
+        if let search { return await search.value }
+        let task = Task { await performFind() }
+        search = task
+        await task.value
+        search = nil
+    }
+
+    private func performFind() async {
         status = .finding
+        let outcome: Status
         do {
             let release = try await ReleaseInfo.fetchLatest()
             lastSearch = Date()
             if let current = SemanticVersion(AppInfo.version), current < release.version {
-                status = .available(release)
+                outcome = .available(release)
             } else {
-                status = .upToDate
+                outcome = .upToDate
             }
         } catch {
-            status = .failed(error.localizedDescription)
+            outcome = .failed(error.localizedDescription)
         }
+        if case .installing = status { return }
+        status = outcome
     }
 
     func install() {

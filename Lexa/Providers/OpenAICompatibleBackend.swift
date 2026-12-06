@@ -87,7 +87,7 @@ nonisolated struct OpenAICompatibleBackend: LLMBackend {
 
             let contentType = http?.value(forHTTPHeaderField: "Content-Type") ?? ""
             if contentType.contains("text/event-stream") {
-                lines: for try await line in bytes.lines {
+                lines: for try await line in bytes.jsonLines {
                     let parsed = OpenAIStreamParser.parseLine(line)
                     if let usage = parsed.usage {
                         continuation.yield(.usage(usage))

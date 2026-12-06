@@ -40,13 +40,7 @@ nonisolated extension LLMBackend {
         let start = clock.now
         var reply = ""
         let request = LLMRequest(system: "Reply with the single word OK.", user: "Ping", temperature: 0, model: model)
-        for try await update in stream(request) {
-            switch update {
-            case .append(let text): reply += text
-            case .replace(let text): reply = text
-            case .usage: break
-            }
-        }
+        try await stream(request).forEachUpdate { reply = $0.applied(to: reply) }
         if ResponseCleaner.stripThinking(reply).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             throw LLMError("The connection is good, but the model sent an empty result.")
         }
@@ -69,5 +63,31 @@ nonisolated extension LLMBackend {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+}
+
+nonisolated extension TextUpdate {
+    /// The text after this update. `.usage` leaves the text as it is.
+    func applied(to text: String) -> String {
+        switch self {
+        case .append(let more): text + more
+        case .replace(let all): all
+        case .usage: text
+        }
+    }
+}
+
+nonisolated extension AsyncThrowingStream where Element == TextUpdate, Failure == Error {
+    /// Calls `body` for each update, and throws `CancellationError` as soon as the task is cancelled.
+    ///
+    /// A plain `for try await` is not enough: after a cancel, `AsyncThrowingStream` still gives
+    /// the updates that are in its buffer. Without this check, a cancelled run can append its
+    /// late text to the output of the run that replaced it.
+    nonisolated(nonsending) func forEachUpdate(_ body: (TextUpdate) throws -> Void) async throws {
+        for try await update in self {
+            try Task.checkCancellation()
+            try body(update)
+        }
+        try Task.checkCancellation()
     }
 }

@@ -37,27 +37,34 @@ final class TextBridge {
         let pasteboard = NSPasteboard.general
         let snapshot = PasteboardSnapshot(pasteboard)
         let before = pasteboard.changeCount
+        // Restore the clipboard on every path that changed it. A Copy can put non-text data
+        // (an image, a file) on the clipboard; the text wait then gives nil, but the clipboard
+        // of the user is still replaced.
+        defer {
+            if pasteboard.changeCount != before { snapshot.restore(to: pasteboard) }
+        }
 
         // 2. Trigger the app's native Edit → Copy menu item via Accessibility.
         //    Works in Cocoa apps and terminals even while Option from ⌥⌘G is still held.
         if let pid, triggerMenuShortcut(pid: pid, cmdChar: "C") {
             if let text = await waitForClipboardText(pasteboard, after: before, attempts: 30, interval: .milliseconds(5)) {
                 Self.log.info("captureSelection hit AX menu Copy len=\(text.count)")
-                snapshot.restore(to: pasteboard)
                 return text
             }
-            Self.log.info("captureSelection AX menu Copy did not change clipboard")
+            Self.log.info("captureSelection AX menu Copy did not give text")
         } else {
             Self.log.info("captureSelection AX menu Copy not triggered")
         }
 
         // 3. Wait for conflicting physical modifiers (⌥, ⌃, ⇧) from the hotkey to release,
         //    then send a full ⌘C key chord (with Command flagsChanged when needed).
+        //    Compare with the count now: step 2 can already have changed the clipboard, and
+        //    then the wait gave the old (non-text) result at once instead of the ⌘C result.
         await waitForConflictingModifiersToRelease()
+        let beforeKey = pasteboard.changeCount
         await postCommandKey(CGKeyCode(kVK_ANSI_C))
-        if let text = await waitForClipboardText(pasteboard, after: before, attempts: 72, interval: .milliseconds(5)) {
+        if let text = await waitForClipboardText(pasteboard, after: beforeKey, attempts: 72, interval: .milliseconds(5)) {
             Self.log.info("captureSelection hit synthetic Cmd+C len=\(text.count)")
-            snapshot.restore(to: pasteboard)
             return text
         }
 
@@ -313,9 +320,9 @@ final class TextBridge {
     }
 
     nonisolated static func sliceUTF16(_ string: String, location: Int, length: Int) -> String? {
-        guard location >= 0, length > 0 else { return nil }
         let ns = string as NSString
-        guard location + length <= ns.length else { return nil }
+        // `location + length` can overflow: the range comes from another app.
+        guard location >= 0, length > 0, location <= ns.length, length <= ns.length - location else { return nil }
         return ns.substring(with: NSRange(location: location, length: length))
     }
 }

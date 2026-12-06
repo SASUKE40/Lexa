@@ -8,10 +8,15 @@ nonisolated struct TokenUsage: Hashable, Codable, Sendable {
     var cachedInputTokens: Int
     var costUSD: Double?
 
+    /// The largest token count that Lexa keeps for one request. Servers send these numbers, so
+    /// a limit keeps `totalTokens` and the running totals far from `Int` overflow (a trap).
+    static let maxTokens = 1 << 40
+
     init(inputTokens: Int = 0, outputTokens: Int = 0, cachedInputTokens: Int = 0, costUSD: Double? = nil) {
-        self.inputTokens = max(inputTokens, 0)
-        self.outputTokens = max(outputTokens, 0)
-        self.cachedInputTokens = min(max(cachedInputTokens, 0), max(inputTokens, 0))
+        let input = min(max(inputTokens, 0), Self.maxTokens)
+        self.inputTokens = input
+        self.outputTokens = min(max(outputTokens, 0), Self.maxTokens)
+        self.cachedInputTokens = min(max(cachedInputTokens, 0), input)
         self.costUSD = costUSD.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
     }
 
@@ -20,9 +25,9 @@ nonisolated struct TokenUsage: Hashable, Codable, Sendable {
 
     func withEstimatedCost(_ pricing: ModelPricing?) -> TokenUsage {
         guard costUSD == nil, let pricing else { return self }
-        var copy = self
-        copy.costUSD = pricing.cost(for: self)
-        return copy
+        // Through `init`, so that an infinite or NaN estimate becomes nil.
+        return TokenUsage(inputTokens: inputTokens, outputTokens: outputTokens,
+                          cachedInputTokens: cachedInputTokens, costUSD: pricing.cost(for: self))
     }
 
     var detailTooltip: String {
@@ -77,6 +82,7 @@ nonisolated enum UsageParser {
 
         let rawInput = intValue(usage["prompt_tokens"]) ?? intValue(usage["input_tokens"]) ?? 0
         // Anthropic reports uncached `input_tokens` separately from cache read/creation tokens.
+        // Each value is at most `TokenUsage.maxTokens`, so this sum cannot overflow.
         let isAnthropicSplit = usage["cache_read_input_tokens"] != nil || usage["cache_creation_input_tokens"] != nil
         let totalInput = isAnthropicSplit ? rawInput + cachedRead + cacheCreation : max(rawInput, cachedRead)
 
@@ -92,8 +98,10 @@ nonisolated enum UsageParser {
 
     private static func intValue(_ value: Any?) -> Int? {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
-        let integer = number.intValue
-        return integer >= 0 ? integer : nil
+        // `intValue` of a number that is out of range (1e30) is not defined, so compare as Double.
+        let double = number.doubleValue
+        guard double.isFinite, double >= 0 else { return nil }
+        return double >= Double(TokenUsage.maxTokens) ? TokenUsage.maxTokens : number.intValue
     }
 }
 
@@ -104,13 +112,18 @@ nonisolated struct UsageTotals: Hashable, Codable, Sendable {
     var outputTokens = 0
     var costUSD = 0.0
 
-    var totalTokens: Int { inputTokens + outputTokens }
+    var totalTokens: Int { Self.saturatingAdd(inputTokens, outputTokens) }
 
     mutating func add(_ usage: TokenUsage) {
-        requests += 1
-        inputTokens += usage.inputTokens
-        outputTokens += usage.outputTokens
-        if let cost = usage.costUSD { costUSD += cost }
+        requests = Self.saturatingAdd(requests, 1)
+        inputTokens = Self.saturatingAdd(inputTokens, usage.inputTokens)
+        outputTokens = Self.saturatingAdd(outputTokens, usage.outputTokens)
+        if let cost = usage.costUSD, (costUSD + cost).isFinite { costUSD += cost }
+    }
+
+    private static func saturatingAdd(_ a: Int, _ b: Int) -> Int {
+        let (sum, overflow) = a.addingReportingOverflow(b)
+        return overflow ? .max : sum
     }
 }
 

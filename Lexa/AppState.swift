@@ -37,6 +37,10 @@ final class AppState {
     @ObservationIgnored private lazy var settingsWindow = SettingsWindowController(state: self)
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var apiKeys: [String: String] = [:]
+    /// True while a capture reads the selection. A capture takes a snapshot of the clipboard,
+    /// sends ⌘C, and restores the snapshot. Two captures at the same time can take each other's
+    /// copied text as "the clipboard of the user", so a hotkey press during a capture does nothing.
+    @ObservationIgnored private var isCapturing = false
     /// Raw model output. Not observed: streaming updates reach the view through `liveText`.
     @ObservationIgnored private var output = ""
     @ObservationIgnored private var lastPublish = ContinuousClock.now - .seconds(1)
@@ -94,7 +98,12 @@ final class AppState {
     // MARK: - Flow
 
     func checkSelection(fromMenu: Bool = false) {
-        Task { await captureAndRun(delay: fromMenu ? .milliseconds(200) : .zero) }
+        guard !isCapturing else { return }
+        isCapturing = true
+        Task {
+            defer { isCapturing = false }
+            await captureAndRun(delay: fromMenu ? .milliseconds(200) : .zero)
+        }
     }
 
     private func captureAndRun(delay: Duration) async {
@@ -163,14 +172,15 @@ final class AppState {
         task = Task {
             do {
                 var reportedUsage: TokenUsage?
-                for try await update in backend.stream(request) {
+                // Not a plain `for try await`: after a cancel the stream still gives its buffered
+                // updates, which then went into the output of the run that replaced this one.
+                try await backend.stream(request).forEachUpdate { update in
                     switch update {
                     case .append(let text): receive(text, replacing: false)
                     case .replace(let text): receive(text, replacing: true)
                     case .usage(let u): reportedUsage = u
                     }
                 }
-                try Task.checkCancellation()
                 publishStream()
                 let cleaned = ResponseCleaner.clean(output, original: original)
                 guard !cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
