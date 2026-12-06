@@ -53,6 +53,17 @@ Lexa starts the signed-in `codex exec` or `claude -p` CLI on your Mac. Lexa send
 - **ChatGPT**: Lexa uses the first model in the Codex model list (`~/.codex/models_cache.json`).
 - **Claude**: Lexa uses the `opus` alias, which always points to the newest Claude Opus model.
 
+## Performance
+
+Most of the time from the shortcut to the result is the model. Lexa controls the time before and after the model, and the work on the main thread while the text streams.
+
+- **Streamed text**: the popup updates one time in each frame (33 ms), not for each chunk. `ResponseCleaner.stripThinking` and `ResponseCleaner.trimmed` look at the text one time, without a regex. Do not put a regex or a full-text Foundation call in a path that operates for each streamed update.
+- **Subscription CLIs**: `CLILocator` keeps the path that it found, so the login shell starts only one time. The stream stops at the `result` line (Claude Code) or the `turn.completed` line (Codex). Then the CLI exits by itself; Lexa does not wait for it.
+- **Connection**: when you press the shortcut, Lexa sends a HEAD request (no API key, no text) to the provider. Then DNS, TCP, and TLS are complete before the chat request starts. Local providers do not get this request.
+- **Selection**: `TextBridge` keeps the Copy menu item of the last app and searches the Edit menu first. It looks at the clipboard immediately after the menu press, and then each 5 ms.
+- **First popup**: Lexa lays out the popup one time after launch.
+- **Diff**: `TextDiff` joins unchanged text in place, so a long selection with few changes is fast.
+
 ## Website
 
 The website is in `site/`. It is static HTML, CSS, and JavaScript, and it has no build step. To see it on your Mac, type `python3 -m http.server -d site`. Then open http://localhost:8000.
