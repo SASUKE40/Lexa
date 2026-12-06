@@ -139,12 +139,7 @@ nonisolated enum ModelBrand: String, CaseIterable, Hashable, Sendable {
 /// A crisp vector brand badge for any model or provider.
 struct ModelLogo: View {
     let brand: ModelBrand
-    var size: CGFloat = 16
-
-    init(brand: ModelBrand, size: CGFloat = 16) {
-        self.brand = brand
-        self.size = size
-    }
+    let size: CGFloat
 
     init(modelID: String, providerID: String? = nil, size: CGFloat = 16) {
         self.brand = ModelBrand.detect(modelID: modelID, providerID: providerID)
@@ -201,98 +196,21 @@ struct ModelLogo: View {
 
     @ViewBuilder
     private var glyph: some View {
-        switch brand {
-        case .google:
-            GeminiSparkleShape()
+        switch brand.glyph {
+        case .fill(let draw) where brand == .google:
+            BrandShape(draw: draw)
                 .fill(LinearGradient(
                     colors: [Color(red: 0.26, green: 0.52, blue: 0.96), Color(red: 0.61, green: 0.45, blue: 0.80)],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 ))
-        case .openAI:
-            OpenAIRosetteShape()
-                .stroke(accentColor, style: StrokeStyle(lineWidth: max(size * 0.085, 1.1), lineCap: .round, lineJoin: .round))
-        case .anthropic:
-            AnthropicMarkShape()
+        case .fill(let draw):
+            BrandShape(draw: draw)
                 .fill(accentColor)
-        case .meta:
-            MetaLoopShape()
-                .stroke(accentColor, style: StrokeStyle(lineWidth: max(size * 0.105, 1.3), lineCap: .round, lineJoin: .round))
-        case .mistral:
-            MistralMShape()
-                .fill(accentColor)
-        case .deepSeek:
-            WaveFinShape()
-                .fill(accentColor)
-        case .qwen:
-            HexStarShape()
-                .fill(accentColor)
-        case .xAI:
-            XAISlashShape()
-                .fill(accentColor)
-        case .nous:
-            NousMarkShape()
-                .stroke(accentColor, style: StrokeStyle(lineWidth: max(size * 0.11, 1.3), lineCap: .round, lineJoin: .round))
-        case .nvidia:
-            NvidiaEyeShape()
-                .stroke(accentColor, style: StrokeStyle(lineWidth: max(size * 0.105, 1.2), lineCap: .round, lineJoin: .round))
-        case .groq:
-            Image(systemName: "bolt.fill")
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(accentColor)
-        case .cerebras:
-            CerebrasGridShape()
-                .fill(accentColor)
-        case .openRouter:
-            OpenRouterShape()
-                .stroke(accentColor, style: StrokeStyle(lineWidth: max(size * 0.10, 1.2), lineCap: .round, lineJoin: .round))
-        case .gitHub:
-            GitBranchShape()
-                .stroke(accentColor, style: StrokeStyle(lineWidth: max(size * 0.10, 1.2), lineCap: .round, lineJoin: .round))
-        case .ollama:
-            OllamaSilhouetteShape()
-                .fill(accentColor)
-        case .lmStudio:
-            Image(systemName: "cube.fill")
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(accentColor)
-        case .cohere:
-            CoherePebblesShape()
-                .fill(accentColor)
-        case .microsoft:
-            MicrosoftGridShape()
-                .fill(accentColor)
-        case .perplexity:
-            PerplexityPrismShape()
-                .stroke(accentColor, style: StrokeStyle(lineWidth: max(size * 0.095, 1.1), lineCap: .round, lineJoin: .round))
-        case .baidu:
-            BaiduPawShape()
-                .fill(accentColor)
-        case .xiaomi:
-            XiaomiArchShape()
-                .stroke(accentColor, style: StrokeStyle(lineWidth: max(size * 0.11, 1.3), lineCap: .round, lineJoin: .round))
-        case .moonshot:
-            Image(systemName: "moon.fill")
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(accentColor)
-        case .zhipu:
-            ZhipuZShape()
-                .stroke(accentColor, style: StrokeStyle(lineWidth: max(size * 0.11, 1.3), lineCap: .round, lineJoin: .round))
-        case .miniMax:
-            MiniMaxBarsShape()
-                .fill(accentColor)
-        case .liquid:
-            Image(systemName: "drop.fill")
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(accentColor)
-        case .stepFun:
-            StepFunShape()
-                .fill(accentColor)
-        case .generic:
-            Image(systemName: "sparkles")
+        case .stroke(let draw, let width, let minimum):
+            BrandShape(draw: draw)
+                .stroke(accentColor, style: StrokeStyle(lineWidth: max(size * width, minimum), lineCap: .round, lineJoin: .round))
+        case .symbol(let name):
+            Image(systemName: name)
                 .resizable()
                 .scaledToFit()
                 .foregroundStyle(accentColor)
@@ -300,379 +218,294 @@ struct ModelLogo: View {
     }
 }
 
-// MARK: - Vector Brand Shapes
+// MARK: - Vector Brand Marks
 
-nonisolated private struct GeminiSparkleShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let cx = rect.midX, cy = rect.midY
-        var p = Path()
-        p.move(to: CGPoint(x: cx, y: rect.minY))
-        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: cy), control: CGPoint(x: cx, y: cy))
-        p.addQuadCurve(to: CGPoint(x: cx, y: rect.maxY), control: CGPoint(x: cx, y: cy))
-        p.addQuadCurve(to: CGPoint(x: rect.minX, y: cy), control: CGPoint(x: cx, y: cy))
-        p.addQuadCurve(to: CGPoint(x: cx, y: rect.minY), control: CGPoint(x: cx, y: cy))
-        p.closeSubpath()
-        return p
+/// How a badge draws its brand mark: a vector path in the glyph rect, or an SF Symbol.
+nonisolated enum BrandGlyph {
+    case fill(@Sendable (CGRect) -> Path)
+    /// The line width is `width` times the badge size, but at least `minimum` points.
+    case stroke(@Sendable (CGRect) -> Path, width: CGFloat, minimum: CGFloat)
+    case symbol(String)
+}
+
+nonisolated private struct BrandShape: Shape {
+    let draw: @Sendable (CGRect) -> Path
+
+    func path(in rect: CGRect) -> Path { draw(rect) }
+}
+
+nonisolated private extension CGRect {
+    /// The point at fractions `x` and `y` of the width and height.
+    func unit(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        CGPoint(x: minX + width * x, y: minY + height * y)
+    }
+
+    /// The rect at fractions of the width and height.
+    func unit(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
+        CGRect(x: minX + width * x, y: minY + height * y, width: width * w, height: height * h)
     }
 }
 
-nonisolated private struct OpenAIRosetteShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let cx = rect.midX, cy = rect.midY
-        let r = min(rect.width, rect.height) * 0.28
-        let offset = min(rect.width, rect.height) * 0.21
-        var p = Path()
-        for i in 0..<6 {
-            let angle = Double(i) * (.pi / 3.0)
-            let x = cx + CGFloat(cos(angle)) * offset
-            let y = cy + CGFloat(sin(angle)) * offset
-            p.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
-        }
-        return p
+nonisolated private extension Path {
+    /// Straight lines through `points` (fractions of `rect`).
+    mutating func addPolyline(_ points: [(CGFloat, CGFloat)], in rect: CGRect, closed: Bool = false) {
+        move(to: rect.unit(points[0].0, points[0].1))
+        for (x, y) in points.dropFirst() { addLine(to: rect.unit(x, y)) }
+        if closed { closeSubpath() }
+    }
+
+    mutating func addCircle(at center: CGPoint, radius r: CGFloat) {
+        addEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
     }
 }
 
-nonisolated private struct AnthropicMarkShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        // Left A-leg + crossbar
-        p.move(to: CGPoint(x: x0 + w * 0.06, y: y0 + h * 0.92))
-        p.addLine(to: CGPoint(x: x0 + w * 0.34, y: y0 + h * 0.08))
-        p.addLine(to: CGPoint(x: x0 + w * 0.49, y: y0 + h * 0.08))
-        p.addLine(to: CGPoint(x: x0 + w * 0.72, y: y0 + h * 0.92))
-        p.addLine(to: CGPoint(x: x0 + w * 0.56, y: y0 + h * 0.92))
-        p.addLine(to: CGPoint(x: x0 + w * 0.50, y: y0 + h * 0.70))
-        p.addLine(to: CGPoint(x: x0 + w * 0.27, y: y0 + h * 0.70))
-        p.addLine(to: CGPoint(x: x0 + w * 0.21, y: y0 + h * 0.92))
-        p.closeSubpath()
-        // Right parallel diagonal slash
-        p.move(to: CGPoint(x: x0 + w * 0.62, y: y0 + h * 0.08))
-        p.addLine(to: CGPoint(x: x0 + w * 0.77, y: y0 + h * 0.08))
-        p.addLine(to: CGPoint(x: x0 + w * 0.97, y: y0 + h * 0.92))
-        p.addLine(to: CGPoint(x: x0 + w * 0.82, y: y0 + h * 0.92))
-        p.closeSubpath()
-        return p
-    }
-}
-
-nonisolated private struct MetaLoopShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        p.move(to: CGPoint(x: x0 + w * 0.50, y: y0 + h * 0.50))
-        p.addCurve(
-            to: CGPoint(x: x0 + w * 0.08, y: y0 + h * 0.55),
-            control1: CGPoint(x: x0 + w * 0.36, y: y0 + h * 0.15),
-            control2: CGPoint(x: x0 + w * 0.08, y: y0 + h * 0.15)
-        )
-        p.addCurve(
-            to: CGPoint(x: x0 + w * 0.50, y: y0 + h * 0.50),
-            control1: CGPoint(x: x0 + w * 0.08, y: y0 + h * 0.90),
-            control2: CGPoint(x: x0 + w * 0.36, y: y0 + h * 0.82)
-        )
-        p.addCurve(
-            to: CGPoint(x: x0 + w * 0.92, y: y0 + h * 0.55),
-            control1: CGPoint(x: x0 + w * 0.64, y: y0 + h * 0.15),
-            control2: CGPoint(x: x0 + w * 0.92, y: y0 + h * 0.15)
-        )
-        p.addCurve(
-            to: CGPoint(x: x0 + w * 0.50, y: y0 + h * 0.50),
-            control1: CGPoint(x: x0 + w * 0.92, y: y0 + h * 0.90),
-            control2: CGPoint(x: x0 + w * 0.64, y: y0 + h * 0.82)
-        )
-        return p
-    }
-}
-
-nonisolated private struct MistralMShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let u = min(rect.width, rect.height) / 5.0
-        let ox = rect.midX - u * 2.5
-        let oy = rect.midY - u * 2.0
-        let blocks: [(Int, Int)] = [
-            (0, 0), (4, 0),
-            (0, 1), (1, 1), (3, 1), (4, 1),
-            (0, 2), (2, 2), (4, 2),
-            (0, 3), (4, 3),
-        ]
-        var p = Path()
-        for (c, r) in blocks {
-            p.addRect(CGRect(x: ox + CGFloat(c) * u, y: oy + CGFloat(r) * u, width: u, height: u))
-        }
-        return p
-    }
-}
-
-nonisolated private struct WaveFinShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        p.move(to: CGPoint(x: x0 + w * 0.08, y: y0 + h * 0.72))
-        p.addCurve(
-            to: CGPoint(x: x0 + w * 0.86, y: y0 + h * 0.24),
-            control1: CGPoint(x: x0 + w * 0.24, y: y0 + h * 0.18),
-            control2: CGPoint(x: x0 + w * 0.64, y: y0 + h * 0.08)
-        )
-        p.addCurve(
-            to: CGPoint(x: x0 + w * 0.92, y: y0 + h * 0.76),
-            control1: CGPoint(x: x0 + w * 0.74, y: y0 + h * 0.48),
-            control2: CGPoint(x: x0 + w * 0.84, y: y0 + h * 0.62)
-        )
-        p.addQuadCurve(to: CGPoint(x: x0 + w * 0.08, y: y0 + h * 0.72), control: CGPoint(x: x0 + w * 0.48, y: y0 + h * 0.94))
-        p.closeSubpath()
-        return p
-    }
-}
-
-nonisolated private struct HexStarShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let cx = rect.midX, cy = rect.midY
-        let outer = min(rect.width, rect.height) * 0.48
-        let inner = outer * 0.46
-        var p = Path()
-        for i in 0..<12 {
-            let angle = Double(i) * (.pi / 6.0) - (.pi / 2.0)
-            let radius = i.isMultiple(of: 2) ? outer : inner
-            let pt = CGPoint(x: cx + CGFloat(cos(angle)) * radius, y: cy + CGFloat(sin(angle)) * radius)
-            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-        }
-        p.closeSubpath()
-        return p
-    }
-}
-
-nonisolated private struct XAISlashShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        // Main ascending slash
-        p.move(to: CGPoint(x: x0 + w * 0.14, y: y0 + h * 0.92))
-        p.addLine(to: CGPoint(x: x0 + w * 0.72, y: y0 + h * 0.08))
-        p.addLine(to: CGPoint(x: x0 + w * 0.90, y: y0 + h * 0.08))
-        p.addLine(to: CGPoint(x: x0 + w * 0.32, y: y0 + h * 0.92))
-        p.closeSubpath()
-        // Counter-stroke upper-left
-        p.move(to: CGPoint(x: x0 + w * 0.14, y: y0 + h * 0.12))
-        p.addLine(to: CGPoint(x: x0 + w * 0.34, y: y0 + h * 0.12))
-        p.addLine(to: CGPoint(x: x0 + w * 0.49, y: y0 + h * 0.38))
-        p.addLine(to: CGPoint(x: x0 + w * 0.36, y: y0 + h * 0.50))
-        p.closeSubpath()
-        // Counter-stroke lower-right
-        p.move(to: CGPoint(x: x0 + w * 0.60, y: y0 + h * 0.58))
-        p.addLine(to: CGPoint(x: x0 + w * 0.74, y: y0 + h * 0.48))
-        p.addLine(to: CGPoint(x: x0 + w * 0.90, y: y0 + h * 0.92))
-        p.addLine(to: CGPoint(x: x0 + w * 0.70, y: y0 + h * 0.92))
-        p.closeSubpath()
-        return p
-    }
-}
-
-nonisolated private struct NousMarkShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        p.move(to: CGPoint(x: x0 + w * 0.16, y: y0 + h * 0.88))
-        p.addLine(to: CGPoint(x: x0 + w * 0.16, y: y0 + h * 0.14))
-        p.addLine(to: CGPoint(x: x0 + w * 0.84, y: y0 + h * 0.86))
-        p.addLine(to: CGPoint(x: x0 + w * 0.84, y: y0 + h * 0.12))
-        return p
-    }
-}
-
-nonisolated private struct NvidiaEyeShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        p.move(to: CGPoint(x: x0 + w * 0.08, y: y0 + h * 0.52))
-        p.addQuadCurve(to: CGPoint(x: x0 + w * 0.92, y: y0 + h * 0.52), control: CGPoint(x: x0 + w * 0.50, y: y0 + h * 0.06))
-        p.addQuadCurve(to: CGPoint(x: x0 + w * 0.24, y: y0 + h * 0.56), control: CGPoint(x: x0 + w * 0.54, y: y0 + h * 0.94))
-        p.addQuadCurve(to: CGPoint(x: x0 + w * 0.72, y: y0 + h * 0.52), control: CGPoint(x: x0 + w * 0.48, y: y0 + h * 0.28))
-        return p
-    }
-}
-
-nonisolated private struct CerebrasGridShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let cx = rect.midX, cy = rect.midY
-        let r = min(rect.width, rect.height) * 0.46
-        var p = Path()
-        p.move(to: CGPoint(x: cx, y: cy - r))
-        p.addLine(to: CGPoint(x: cx + r, y: cy))
-        p.addLine(to: CGPoint(x: cx, y: cy + r))
-        p.addLine(to: CGPoint(x: cx - r, y: cy))
-        p.closeSubpath()
-        return p
-    }
-}
-
-nonisolated private struct OpenRouterShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        p.move(to: CGPoint(x: x0 + w * 0.12, y: y0 + h * 0.50))
-        p.addLine(to: CGPoint(x: x0 + w * 0.46, y: y0 + h * 0.50))
-        p.addLine(to: CGPoint(x: x0 + w * 0.84, y: y0 + h * 0.20))
-        p.move(to: CGPoint(x: x0 + w * 0.46, y: y0 + h * 0.50))
-        p.addLine(to: CGPoint(x: x0 + w * 0.84, y: y0 + h * 0.80))
-        return p
-    }
-}
-
-nonisolated private struct GitBranchShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        let r = min(w, h) * 0.12
-        var p = Path()
-        p.addEllipse(in: CGRect(x: x0 + w * 0.24 - r, y: y0 + h * 0.20 - r, width: r * 2, height: r * 2))
-        p.addEllipse(in: CGRect(x: x0 + w * 0.24 - r, y: y0 + h * 0.80 - r, width: r * 2, height: r * 2))
-        p.addEllipse(in: CGRect(x: x0 + w * 0.76 - r, y: y0 + h * 0.34 - r, width: r * 2, height: r * 2))
-        p.move(to: CGPoint(x: x0 + w * 0.24, y: y0 + h * 0.32))
-        p.addLine(to: CGPoint(x: x0 + w * 0.24, y: y0 + h * 0.68))
-        p.move(to: CGPoint(x: x0 + w * 0.76, y: y0 + h * 0.46))
-        p.addQuadCurve(to: CGPoint(x: x0 + w * 0.24, y: y0 + h * 0.68), control: CGPoint(x: x0 + w * 0.76, y: y0 + h * 0.68))
-        return p
-    }
-}
-
-nonisolated private struct OllamaSilhouetteShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        // Two ears + rounded head
-        p.addRoundedRect(in: CGRect(x: x0 + w * 0.22, y: y0 + h * 0.08, width: w * 0.16, height: h * 0.36), cornerSize: CGSize(width: w * 0.08, height: w * 0.08))
-        p.addRoundedRect(in: CGRect(x: x0 + w * 0.62, y: y0 + h * 0.08, width: w * 0.16, height: h * 0.36), cornerSize: CGSize(width: w * 0.08, height: w * 0.08))
-        p.addRoundedRect(in: CGRect(x: x0 + w * 0.16, y: y0 + h * 0.32, width: w * 0.68, height: h * 0.58), cornerSize: CGSize(width: w * 0.28, height: w * 0.28))
-        return p
-    }
-}
-
-nonisolated private struct CoherePebblesShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        p.addRoundedRect(in: CGRect(x: x0 + w * 0.10, y: y0 + h * 0.12, width: w * 0.62, height: h * 0.34), cornerSize: CGSize(width: h * 0.17, height: h * 0.17))
-        p.addRoundedRect(in: CGRect(x: x0 + w * 0.28, y: y0 + h * 0.54, width: w * 0.62, height: h * 0.34), cornerSize: CGSize(width: h * 0.17, height: h * 0.17))
-        return p
-    }
-}
-
-nonisolated private struct MicrosoftGridShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let gap = min(rect.width, rect.height) * 0.12
-        let cell = (min(rect.width, rect.height) - gap) / 2.0
-        let ox = rect.midX - cell - gap / 2.0
-        let oy = rect.midY - cell - gap / 2.0
-        var p = Path()
-        for r in 0..<2 {
-            for c in 0..<2 {
-                p.addRect(CGRect(x: ox + CGFloat(c) * (cell + gap), y: oy + CGFloat(r) * (cell + gap), width: cell, height: cell))
+nonisolated extension ModelBrand {
+    var glyph: BrandGlyph {
+        switch self {
+        case .google:
+            .fill { rect in
+                let cx = rect.midX, cy = rect.midY
+                var p = Path()
+                p.move(to: CGPoint(x: cx, y: rect.minY))
+                p.addQuadCurve(to: CGPoint(x: rect.maxX, y: cy), control: CGPoint(x: cx, y: cy))
+                p.addQuadCurve(to: CGPoint(x: cx, y: rect.maxY), control: CGPoint(x: cx, y: cy))
+                p.addQuadCurve(to: CGPoint(x: rect.minX, y: cy), control: CGPoint(x: cx, y: cy))
+                p.addQuadCurve(to: CGPoint(x: cx, y: rect.minY), control: CGPoint(x: cx, y: cy))
+                p.closeSubpath()
+                return p
             }
+        case .openAI:
+            .stroke({ rect in
+                let cx = rect.midX, cy = rect.midY
+                let r = min(rect.width, rect.height) * 0.28
+                let offset = min(rect.width, rect.height) * 0.21
+                var p = Path()
+                for i in 0..<6 {
+                    let angle = Double(i) * (.pi / 3.0)
+                    let x = cx + CGFloat(cos(angle)) * offset
+                    let y = cy + CGFloat(sin(angle)) * offset
+                    p.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+                }
+                return p
+            }, width: 0.085, minimum: 1.1)
+        case .anthropic:
+            .fill { rect in
+                var p = Path()
+                // Left A-leg + crossbar, then the parallel diagonal slash.
+                p.addPolyline([(0.06, 0.92), (0.34, 0.08), (0.49, 0.08), (0.72, 0.92),
+                               (0.56, 0.92), (0.50, 0.70), (0.27, 0.70), (0.21, 0.92)], in: rect, closed: true)
+                p.addPolyline([(0.62, 0.08), (0.77, 0.08), (0.97, 0.92), (0.82, 0.92)], in: rect, closed: true)
+                return p
+            }
+        case .meta:
+            .stroke({ rect in
+                var p = Path()
+                p.move(to: rect.unit(0.50, 0.50))
+                p.addCurve(to: rect.unit(0.08, 0.55), control1: rect.unit(0.36, 0.15), control2: rect.unit(0.08, 0.15))
+                p.addCurve(to: rect.unit(0.50, 0.50), control1: rect.unit(0.08, 0.90), control2: rect.unit(0.36, 0.82))
+                p.addCurve(to: rect.unit(0.92, 0.55), control1: rect.unit(0.64, 0.15), control2: rect.unit(0.92, 0.15))
+                p.addCurve(to: rect.unit(0.50, 0.50), control1: rect.unit(0.92, 0.90), control2: rect.unit(0.64, 0.82))
+                return p
+            }, width: 0.105, minimum: 1.3)
+        case .mistral:
+            .fill { rect in
+                let u = min(rect.width, rect.height) / 5.0
+                let ox = rect.midX - u * 2.5
+                let oy = rect.midY - u * 2.0
+                let blocks: [(Int, Int)] = [(0, 0), (4, 0), (0, 1), (1, 1), (3, 1), (4, 1), (0, 2), (2, 2), (4, 2), (0, 3), (4, 3)]
+                var p = Path()
+                for (c, r) in blocks {
+                    p.addRect(CGRect(x: ox + CGFloat(c) * u, y: oy + CGFloat(r) * u, width: u, height: u))
+                }
+                return p
+            }
+        case .deepSeek:
+            .fill { rect in
+                var p = Path()
+                p.move(to: rect.unit(0.08, 0.72))
+                p.addCurve(to: rect.unit(0.86, 0.24), control1: rect.unit(0.24, 0.18), control2: rect.unit(0.64, 0.08))
+                p.addCurve(to: rect.unit(0.92, 0.76), control1: rect.unit(0.74, 0.48), control2: rect.unit(0.84, 0.62))
+                p.addQuadCurve(to: rect.unit(0.08, 0.72), control: rect.unit(0.48, 0.94))
+                p.closeSubpath()
+                return p
+            }
+        case .qwen:
+            .fill { rect in
+                let cx = rect.midX, cy = rect.midY
+                let outer = min(rect.width, rect.height) * 0.48
+                let inner = outer * 0.46
+                var p = Path()
+                for i in 0..<12 {
+                    let angle = Double(i) * (.pi / 6.0) - (.pi / 2.0)
+                    let radius = i.isMultiple(of: 2) ? outer : inner
+                    let pt = CGPoint(x: cx + CGFloat(cos(angle)) * radius, y: cy + CGFloat(sin(angle)) * radius)
+                    if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+                }
+                p.closeSubpath()
+                return p
+            }
+        case .xAI:
+            .fill { rect in
+                var p = Path()
+                // Main ascending slash, then the upper-left and lower-right counter-strokes.
+                p.addPolyline([(0.14, 0.92), (0.72, 0.08), (0.90, 0.08), (0.32, 0.92)], in: rect, closed: true)
+                p.addPolyline([(0.14, 0.12), (0.34, 0.12), (0.49, 0.38), (0.36, 0.50)], in: rect, closed: true)
+                p.addPolyline([(0.60, 0.58), (0.74, 0.48), (0.90, 0.92), (0.70, 0.92)], in: rect, closed: true)
+                return p
+            }
+        case .nous:
+            .stroke({ rect in
+                var p = Path()
+                p.addPolyline([(0.16, 0.88), (0.16, 0.14), (0.84, 0.86), (0.84, 0.12)], in: rect)
+                return p
+            }, width: 0.11, minimum: 1.3)
+        case .nvidia:
+            .stroke({ rect in
+                var p = Path()
+                p.move(to: rect.unit(0.08, 0.52))
+                p.addQuadCurve(to: rect.unit(0.92, 0.52), control: rect.unit(0.50, 0.06))
+                p.addQuadCurve(to: rect.unit(0.24, 0.56), control: rect.unit(0.54, 0.94))
+                p.addQuadCurve(to: rect.unit(0.72, 0.52), control: rect.unit(0.48, 0.28))
+                return p
+            }, width: 0.105, minimum: 1.2)
+        case .groq:
+            .symbol("bolt.fill")
+        case .cerebras:
+            .fill { rect in
+                let cx = rect.midX, cy = rect.midY
+                let r = min(rect.width, rect.height) * 0.46
+                var p = Path()
+                p.move(to: CGPoint(x: cx, y: cy - r))
+                p.addLine(to: CGPoint(x: cx + r, y: cy))
+                p.addLine(to: CGPoint(x: cx, y: cy + r))
+                p.addLine(to: CGPoint(x: cx - r, y: cy))
+                p.closeSubpath()
+                return p
+            }
+        case .openRouter:
+            .stroke({ rect in
+                var p = Path()
+                p.addPolyline([(0.12, 0.50), (0.46, 0.50), (0.84, 0.20)], in: rect)
+                p.addPolyline([(0.46, 0.50), (0.84, 0.80)], in: rect)
+                return p
+            }, width: 0.10, minimum: 1.2)
+        case .gitHub:
+            .stroke({ rect in
+                let r = min(rect.width, rect.height) * 0.12
+                var p = Path()
+                p.addCircle(at: rect.unit(0.24, 0.20), radius: r)
+                p.addCircle(at: rect.unit(0.24, 0.80), radius: r)
+                p.addCircle(at: rect.unit(0.76, 0.34), radius: r)
+                p.addPolyline([(0.24, 0.32), (0.24, 0.68)], in: rect)
+                p.move(to: rect.unit(0.76, 0.46))
+                p.addQuadCurve(to: rect.unit(0.24, 0.68), control: rect.unit(0.76, 0.68))
+                return p
+            }, width: 0.10, minimum: 1.2)
+        case .ollama:
+            .fill { rect in
+                let ear = CGSize(width: rect.width * 0.08, height: rect.width * 0.08)
+                var p = Path()
+                // Two ears + rounded head
+                p.addRoundedRect(in: rect.unit(0.22, 0.08, 0.16, 0.36), cornerSize: ear)
+                p.addRoundedRect(in: rect.unit(0.62, 0.08, 0.16, 0.36), cornerSize: ear)
+                p.addRoundedRect(in: rect.unit(0.16, 0.32, 0.68, 0.58), cornerSize: CGSize(width: rect.width * 0.28, height: rect.width * 0.28))
+                return p
+            }
+        case .lmStudio:
+            .symbol("cube.fill")
+        case .cohere:
+            .fill { rect in
+                let corner = CGSize(width: rect.height * 0.17, height: rect.height * 0.17)
+                var p = Path()
+                p.addRoundedRect(in: rect.unit(0.10, 0.12, 0.62, 0.34), cornerSize: corner)
+                p.addRoundedRect(in: rect.unit(0.28, 0.54, 0.62, 0.34), cornerSize: corner)
+                return p
+            }
+        case .microsoft:
+            .fill { rect in
+                let gap = min(rect.width, rect.height) * 0.12
+                let cell = (min(rect.width, rect.height) - gap) / 2.0
+                let ox = rect.midX - cell - gap / 2.0
+                let oy = rect.midY - cell - gap / 2.0
+                var p = Path()
+                for r in 0..<2 {
+                    for c in 0..<2 {
+                        p.addRect(CGRect(x: ox + CGFloat(c) * (cell + gap), y: oy + CGFloat(r) * (cell + gap), width: cell, height: cell))
+                    }
+                }
+                return p
+            }
+        case .perplexity:
+            .stroke({ rect in
+                let cx = rect.midX, cy = rect.midY
+                let r = min(rect.width, rect.height) * 0.44
+                var p = Path()
+                for i in 0..<4 {
+                    let angle = Double(i) * (.pi / 4.0)
+                    let dx = CGFloat(cos(angle)) * r
+                    let dy = CGFloat(sin(angle)) * r
+                    p.move(to: CGPoint(x: cx - dx, y: cy - dy))
+                    p.addLine(to: CGPoint(x: cx + dx, y: cy + dy))
+                }
+                return p
+            }, width: 0.095, minimum: 1.1)
+        case .baidu:
+            .fill { rect in
+                let r = min(rect.width, rect.height) * 0.10
+                var p = Path()
+                p.addEllipse(in: rect.unit(0.22, 0.48, 0.56, 0.42))
+                for (x, y) in [(0.16, 0.32), (0.37, 0.18), (0.63, 0.18), (0.84, 0.32)] as [(CGFloat, CGFloat)] {
+                    p.addCircle(at: rect.unit(x, y), radius: r)
+                }
+                return p
+            }
+        case .xiaomi:
+            .stroke({ rect in
+                var p = Path()
+                p.addPolyline([(0.14, 0.86), (0.14, 0.22), (0.62, 0.22)], in: rect)
+                p.addQuadCurve(to: rect.unit(0.72, 0.34), control: rect.unit(0.72, 0.22))
+                p.addLine(to: rect.unit(0.72, 0.86))
+                p.addPolyline([(0.43, 0.44), (0.43, 0.86)], in: rect)
+                p.addPolyline([(0.90, 0.22), (0.90, 0.86)], in: rect)
+                return p
+            }, width: 0.11, minimum: 1.3)
+        case .moonshot:
+            .symbol("moon.fill")
+        case .zhipu:
+            .stroke({ rect in
+                var p = Path()
+                p.addPolyline([(0.16, 0.18), (0.84, 0.18), (0.16, 0.82), (0.84, 0.82)], in: rect)
+                return p
+            }, width: 0.11, minimum: 1.3)
+        case .miniMax:
+            .fill { rect in
+                let w = rect.width, h = rect.height
+                let barW = w * 0.20
+                var p = Path()
+                for (x, bh) in zip([0.12, 0.40, 0.68] as [CGFloat], [0.46, 0.84, 0.62] as [CGFloat]) {
+                    let bhPx = h * bh
+                    p.addRoundedRect(
+                        in: CGRect(x: rect.minX + w * x, y: rect.minY + (h - bhPx) / 2, width: barW, height: bhPx),
+                        cornerSize: CGSize(width: barW / 2, height: barW / 2)
+                    )
+                }
+                return p
+            }
+        case .liquid:
+            .symbol("drop.fill")
+        case .stepFun:
+            .fill { rect in
+                let u = min(rect.width, rect.height) / 3.0
+                let ox = rect.midX - u * 1.5
+                let oy = rect.midY - u * 1.5
+                var p = Path()
+                p.addRect(CGRect(x: ox, y: oy + u * 2, width: u, height: u))
+                p.addRect(CGRect(x: ox + u, y: oy + u, width: u, height: u * 2))
+                p.addRect(CGRect(x: ox + u * 2, y: oy, width: u, height: u * 3))
+                return p
+            }
+        case .generic:
+            .symbol("sparkles")
         }
-        return p
-    }
-}
-
-nonisolated private struct PerplexityPrismShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let cx = rect.midX, cy = rect.midY
-        let r = min(rect.width, rect.height) * 0.44
-        var p = Path()
-        for i in 0..<4 {
-            let angle = Double(i) * (.pi / 4.0)
-            let dx = CGFloat(cos(angle)) * r
-            let dy = CGFloat(sin(angle)) * r
-            p.move(to: CGPoint(x: cx - dx, y: cy - dy))
-            p.addLine(to: CGPoint(x: cx + dx, y: cy + dy))
-        }
-        return p
-    }
-}
-
-nonisolated private struct BaiduPawShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        p.addEllipse(in: CGRect(x: x0 + w * 0.22, y: y0 + h * 0.48, width: w * 0.56, height: h * 0.42))
-        let toes: [(CGFloat, CGFloat)] = [(0.16, 0.32), (0.37, 0.18), (0.63, 0.18), (0.84, 0.32)]
-        let r = min(w, h) * 0.10
-        for (tx, ty) in toes {
-            p.addEllipse(in: CGRect(x: x0 + w * tx - r, y: y0 + h * ty - r, width: r * 2, height: r * 2))
-        }
-        return p
-    }
-}
-
-nonisolated private struct XiaomiArchShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        p.move(to: CGPoint(x: x0 + w * 0.14, y: y0 + h * 0.86))
-        p.addLine(to: CGPoint(x: x0 + w * 0.14, y: y0 + h * 0.22))
-        p.addLine(to: CGPoint(x: x0 + w * 0.62, y: y0 + h * 0.22))
-        p.addQuadCurve(to: CGPoint(x: x0 + w * 0.72, y: y0 + h * 0.34), control: CGPoint(x: x0 + w * 0.72, y: y0 + h * 0.22))
-        p.addLine(to: CGPoint(x: x0 + w * 0.72, y: y0 + h * 0.86))
-        p.move(to: CGPoint(x: x0 + w * 0.43, y: y0 + h * 0.44))
-        p.addLine(to: CGPoint(x: x0 + w * 0.43, y: y0 + h * 0.86))
-        p.move(to: CGPoint(x: x0 + w * 0.90, y: y0 + h * 0.22))
-        p.addLine(to: CGPoint(x: x0 + w * 0.90, y: y0 + h * 0.86))
-        return p
-    }
-}
-
-nonisolated private struct ZhipuZShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        var p = Path()
-        p.move(to: CGPoint(x: x0 + w * 0.16, y: y0 + h * 0.18))
-        p.addLine(to: CGPoint(x: x0 + w * 0.84, y: y0 + h * 0.18))
-        p.addLine(to: CGPoint(x: x0 + w * 0.16, y: y0 + h * 0.82))
-        p.addLine(to: CGPoint(x: x0 + w * 0.84, y: y0 + h * 0.82))
-        return p
-    }
-}
-
-nonisolated private struct MiniMaxBarsShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        let x0 = rect.minX, y0 = rect.minY
-        let barW = w * 0.20
-        let heights: [CGFloat] = [0.46, 0.84, 0.62]
-        let xs: [CGFloat] = [0.12, 0.40, 0.68]
-        var p = Path()
-        for (x, bh) in zip(xs, heights) {
-            let bhPx = h * bh
-            p.addRoundedRect(
-                in: CGRect(x: x0 + w * x, y: y0 + (h - bhPx) / 2, width: barW, height: bhPx),
-                cornerSize: CGSize(width: barW / 2, height: barW / 2)
-            )
-        }
-        return p
-    }
-}
-
-nonisolated private struct StepFunShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let u = min(rect.width, rect.height) / 3.0
-        let ox = rect.midX - u * 1.5
-        let oy = rect.midY - u * 1.5
-        var p = Path()
-        p.addRect(CGRect(x: ox, y: oy + u * 2, width: u, height: u))
-        p.addRect(CGRect(x: ox + u, y: oy + u, width: u, height: u * 2))
-        p.addRect(CGRect(x: ox + u * 2, y: oy, width: u, height: u * 3))
-        return p
     }
 }
