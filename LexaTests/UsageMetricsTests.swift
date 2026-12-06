@@ -13,6 +13,19 @@ struct UsageMetricsTests {
         #expect(OpenAIStreamParser.parseUsage(body: groq) == TokenUsage(inputTokens: 80, outputTokens: 12))
     }
 
+    @Test func readsOnlyFiniteNonNegativeNumbers() throws {
+        let json = #"{"number":1.5,"text":" 0.25 ","flag":true,"negative":-1,"word":"abc","zero":0}"#
+        let object = try #require(JSONLine.object(json))
+        #expect(JSONLine.nonNegativeDouble(object["number"]) == 1.5)
+        #expect(JSONLine.nonNegativeDouble(object["text"]) == 0.25)
+        #expect(JSONLine.nonNegativeDouble(object["zero"]) == 0)
+        #expect(JSONLine.nonNegativeDouble(object["flag"]) == nil)
+        #expect(JSONLine.nonNegativeDouble(object["negative"]) == nil)
+        #expect(JSONLine.nonNegativeDouble(object["word"]) == nil)
+        #expect(JSONLine.nonNegativeDouble(object["missing"]) == nil)
+        #expect(JSONLine.nonNegativeDouble("inf") == nil)
+    }
+
     @Test func parsesClaudeResultUsageAndCost() {
         let line = #"{"type":"result","subtype":"success","is_error":false,"result":"Fixed.","total_cost_usd":0.0042,"usage":{"input_tokens":100,"cache_creation_input_tokens":200,"cache_read_input_tokens":500,"output_tokens":35}}"#
         let usage = ClaudeStreamParser.parseUsage(line: line)

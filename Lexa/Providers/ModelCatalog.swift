@@ -155,23 +155,11 @@ actor ModelCatalog {
 
     nonisolated private static func parsePricing(_ value: Any?) -> ModelPricing? {
         guard let dict = value as? [String: Any],
-              let prompt = parseRate(dict["prompt"]),
-              let completion = parseRate(dict["completion"])
+              let prompt = JSONLine.nonNegativeDouble(dict["prompt"]),
+              let completion = JSONLine.nonNegativeDouble(dict["completion"])
         else { return nil }
-        let cacheRead = parseRate(dict["input_cache_read"])
+        let cacheRead = JSONLine.nonNegativeDouble(dict["input_cache_read"])
         return ModelPricing(promptPerToken: prompt, completionPerToken: completion, cacheReadPerToken: cacheRead)
-    }
-
-    nonisolated private static func parseRate(_ value: Any?) -> Double? {
-        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
-            let v = number.doubleValue
-            return v.isFinite && v >= 0 ? v : nil
-        }
-        if let string = value as? String, let v = Double(string.trimmingCharacters(in: .whitespaces)),
-           v.isFinite, v >= 0 {
-            return v
-        }
-        return nil
     }
 
     nonisolated private static func recordDate(

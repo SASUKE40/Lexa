@@ -31,6 +31,19 @@ nonisolated enum JSONLine {
         if let detail = object["detail"] as? String { return detail }
         return nil
     }
+
+    /// A finite, non-negative number from a JSON number or numeric string (not a Boolean).
+    static func nonNegativeDouble(_ value: Any?) -> Double? {
+        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+            let value = number.doubleValue
+            return value.isFinite && value >= 0 ? value : nil
+        }
+        if let string = value as? String, let value = Double(string.trimmingCharacters(in: .whitespaces)),
+           value.isFinite, value >= 0 {
+            return value
+        }
+        return nil
+    }
 }
 
 /// OpenAI-compatible `/chat/completions` server-sent events.

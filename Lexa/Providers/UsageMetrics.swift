@@ -61,7 +61,7 @@ nonisolated enum UsageParser {
     static func parse(_ object: [String: Any]) -> TokenUsage? {
         let usageObject = (object["usage"] as? [String: Any])
             ?? ((object["x_groq"] as? [String: Any])?["usage"] as? [String: Any])
-        let topCost = doubleValue(object["total_cost_usd"]) ?? doubleValue(object["cost"])
+        let topCost = JSONLine.nonNegativeDouble(object["total_cost_usd"]) ?? JSONLine.nonNegativeDouble(object["cost"])
         guard usageObject != nil || topCost != nil else { return nil }
 
         let usage = usageObject ?? [:]
@@ -80,7 +80,7 @@ nonisolated enum UsageParser {
         let isAnthropicSplit = usage["cache_read_input_tokens"] != nil || usage["cache_creation_input_tokens"] != nil
         let totalInput = isAnthropicSplit ? rawInput + cachedRead + cacheCreation : max(rawInput, cachedRead)
 
-        let cost = doubleValue(usage["cost"]) ?? topCost
+        let cost = JSONLine.nonNegativeDouble(usage["cost"]) ?? topCost
         let result = TokenUsage(
             inputTokens: totalInput,
             outputTokens: output,
@@ -94,18 +94,6 @@ nonisolated enum UsageParser {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         let integer = number.intValue
         return integer >= 0 ? integer : nil
-    }
-
-    private static func doubleValue(_ value: Any?) -> Double? {
-        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
-            let value = number.doubleValue
-            return value.isFinite && value >= 0 ? value : nil
-        }
-        if let string = value as? String, let value = Double(string.trimmingCharacters(in: .whitespaces)),
-           value.isFinite, value >= 0 {
-            return value
-        }
-        return nil
     }
 }
 
@@ -174,18 +162,11 @@ final class UsageTracker {
     init(defaults: UserDefaults = .standard, now: Date = Date()) {
         self.defaults = defaults
         let currentDay = Self.dayIdentifier(for: now)
-        if let data = defaults.data(forKey: Self.storageKey),
-           let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) {
-            dayKey = currentDay
-            today = snapshot.dayKey == currentDay ? snapshot.today : UsageTotals()
-            allTime = snapshot.allTime
-            byProvider = snapshot.byProvider
-        } else {
-            dayKey = currentDay
-            today = UsageTotals()
-            allTime = UsageTotals()
-            byProvider = [:]
-        }
+        let snapshot = defaults.data(forKey: Self.storageKey).flatMap { try? JSONDecoder().decode(Snapshot.self, from: $0) }
+        dayKey = currentDay
+        today = snapshot.flatMap { $0.dayKey == currentDay ? $0.today : nil } ?? UsageTotals()
+        allTime = snapshot?.allTime ?? UsageTotals()
+        byProvider = snapshot?.byProvider ?? [:]
     }
 
     func record(_ usage: TokenUsage, providerID: String, now: Date = Date()) {
