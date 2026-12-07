@@ -260,7 +260,7 @@ struct SuggestionView: View {
             }
         case .failed(let error):
             message(error, systemImage: "exclamationmark.triangle.fill", color: .orange) {
-                Button("Settings…") { state.showSettings() }
+                Button("Settings…") { state.showSettings(tab: .provider) }
                     .buttonStyle(.glass)
             }
         }

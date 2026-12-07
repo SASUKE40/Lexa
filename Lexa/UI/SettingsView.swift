@@ -80,6 +80,9 @@ private struct ProviderSettingsView: View {
     let state: AppState
     @Bindable var preferences: Preferences
     @State private var apiKey = ""
+    /// The key as Lexa last read or saved it. The field is saved only when it differs, so a field that
+    /// shows an old value (the setup window saved a key while this window was open) does not erase the key.
+    @State private var savedKey = ""
     @State private var fetchedModels: [ModelInfo] = []
     @State private var status: BackendStatus?
     @State private var isTesting = false
@@ -129,14 +132,14 @@ private struct ProviderSettingsView: View {
         .settingsPage()
         .onAppear(perform: load)
         .onChange(of: preferences.providerID) { old, _ in
-            state.setAPIKey(apiKey, for: Provider.with(id: old))
+            saveKey(for: Provider.with(id: old))
             load()
         }
         .onChange(of: preferences.model(for: provider)) { status = nil }
         .task(id: apiKey) {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
-            state.setAPIKey(apiKey, for: provider)
+            saveKey(for: provider)
         }
         .task(id: "\(provider.id)|\(preferences.cliPath(for: provider))") {
             guard provider.isCLI else { return }
@@ -146,7 +149,7 @@ private struct ProviderSettingsView: View {
         .onDisappear {
             fetchTask?.cancel()
             testTask?.cancel()
-            state.setAPIKey(apiKey, for: provider)
+            saveKey(for: provider)
         }
     }
 
@@ -341,6 +344,7 @@ private struct ProviderSettingsView: View {
         testTask?.cancel()
         testTask = nil
         apiKey = state.apiKey(for: provider)
+        savedKey = apiKey
         fetchedModels = []
         fetchError = nil
         isFetching = false
@@ -359,9 +363,15 @@ private struct ProviderSettingsView: View {
         }
     }
 
+    private func saveKey(for provider: Provider) {
+        guard apiKey != savedKey else { return }
+        state.setAPIKey(apiKey, for: provider)
+        savedKey = apiKey
+    }
+
     private func test() {
         testTask?.cancel()
-        state.setAPIKey(apiKey, for: provider)
+        saveKey(for: provider)
         let backend = state.makeBackend(for: provider)
         let providerID = provider.id
         isTesting = true
@@ -376,7 +386,7 @@ private struct ProviderSettingsView: View {
 
     private func fetchModels() {
         fetchTask?.cancel()
-        state.setAPIKey(apiKey, for: provider)
+        saveKey(for: provider)
         let backend = state.makeBackend(for: provider)
         let providerID = provider.id
         isFetching = true

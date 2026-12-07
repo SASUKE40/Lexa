@@ -19,9 +19,12 @@ final class Preferences {
         didSet { defaults.set(try? JSONEncoder().encode(hotKey), forKey: Keys.hotKey) }
     }
 
-    init(defaults: UserDefaults = .standard) {
+    /// - Parameter appleIntelligenceAvailable: Selects the provider of a new user. Apple Intelligence needs no key
+    ///   and no sign-in, so the first shortcut press gives a result when this Mac has it.
+    init(defaults: UserDefaults = .standard, appleIntelligenceAvailable: Bool = AppleOnDeviceBackend.isAvailable) {
         self.defaults = defaults
-        providerID = defaults.string(forKey: Keys.provider) ?? Provider.openRouter.id
+        providerID = defaults.string(forKey: Keys.provider)
+            ?? Self.initialProviderID(appleIntelligenceAvailable: appleIntelligenceAvailable)
         models = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
         baseURLs = defaults.dictionary(forKey: Keys.baseURLs) as? [String: String] ?? [:]
         cliPaths = defaults.dictionary(forKey: Keys.cliPaths) as? [String: String] ?? [:]
@@ -42,6 +45,11 @@ final class Preferences {
     }
 
     var provider: Provider { Provider.with(id: providerID) }
+
+    /// The provider before the user selects one. It is not saved, so it follows Apple Intelligence until then.
+    nonisolated static func initialProviderID(appleIntelligenceAvailable: Bool) -> String {
+        appleIntelligenceAvailable ? Provider.appleOnDevice.id : Provider.openRouter.id
+    }
 
     var defaultAction: WritingAction {
         WritingAction(id: defaultActionID, language: translateLanguage) ?? .fix

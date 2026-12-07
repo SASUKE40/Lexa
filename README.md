@@ -41,6 +41,8 @@ Apple did not notarize Lexa. When you open Lexa for the first time, go to **Syst
 
 ## Procedure
 
+When you start Lexa for the first time, the **Set Up Lexa** window opens. Do the three steps in this window: give Accessibility access, connect a provider, and try Lexa on sample text. If this Mac has Apple Intelligence, Lexa uses it, and a key is not necessary. To open this window again, click the menu bar icon. Then click **Set Up Lexa…**.
+
 1. Select text in an app.
 2. Press **⌥⌘G**.
 3. Look at the highlighted changes.
