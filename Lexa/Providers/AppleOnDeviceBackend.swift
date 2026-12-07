@@ -7,6 +7,15 @@ import FoundationModels
 nonisolated struct AppleOnDeviceBackend: LLMBackend {
     static let unavailableMessage = "Apple Intelligence is not available on this Mac."
 
+    /// True when the Apple Intelligence model on this Mac is ready to use now.
+    static var isAvailable: Bool {
+        #if canImport(FoundationModels)
+        availabilityProblem() == nil
+        #else
+        false
+        #endif
+    }
+
     func stream(_ request: LLMRequest) -> AsyncThrowingStream<TextUpdate, Error> {
         Self.makeStream { continuation in
             #if canImport(FoundationModels)

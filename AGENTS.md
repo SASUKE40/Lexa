@@ -5,7 +5,7 @@ Lexa is a SwiftUI menu bar app for macOS 26 (or a newer version). It uses Swift 
 ## Commands
 - Build: `make build` (Release) or `make build CONFIG=Debug`.
 - Test: `make test`. The tests use Swift Testing (target `LexaTests`) and operate in Lexa.app.
-- Start: `make run`. Debug builds accept `--demo ["text"]`. This option opens the popup window immediately.
+- Start: `make run`. Debug builds accept `--demo ["text"]`. This option opens the popup window immediately. `--setup` opens the first-launch setup window (`Lexa/UI/SetupView.swift`).
 - App icon: `make icon` makes the icon again.
 - Version: `make version` shows it. `make bump V=x.y.z` sets `MARKETING_VERSION` and increases `CURRENT_PROJECT_VERSION`.
 - Publish: `make release NOTES=notes.md` (`scripts/release.sh`) pushes, runs `make dist`, makes the GitHub release, and updates `Casks/lexa.rb` in `SASUKE40/homebrew-tap`. The tree must be clean, and the tag must not exist.

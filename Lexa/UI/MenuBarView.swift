@@ -60,6 +60,11 @@ struct MenuBarView: View {
         }
         .keyboardShortcut(",")
         Button {
+            state.showSetup()
+        } label: {
+            Label("Set Up Lexa…", systemImage: "checklist")
+        }
+        Button {
             NSApp.terminate(nil)
         } label: {
             Label("Quit Lexa", systemImage: "power")

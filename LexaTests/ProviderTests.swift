@@ -297,7 +297,7 @@ struct ProviderTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        let prefs = Preferences(defaults: defaults)
+        let prefs = Preferences(defaults: defaults, appleIntelligenceAvailable: false)
         #expect(prefs.provider == .openRouter)
         #expect(prefs.model(for: .claude) == "opus")
         #expect(prefs.model(for: .codex) == CodexModels.available().first)
@@ -309,6 +309,28 @@ struct ProviderTests {
         #expect(reloaded.provider == .groq)
         #expect(reloaded.model(for: .groq) == "llama-3.1-8b-instant")
         #expect(reloaded.hotKey.display == "⌘G")
+    }
+
+    @Test func newUserGetsAppleIntelligenceWhenThisMacHasIt() throws {
+        let suite = "lexa.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        #expect(Preferences(defaults: defaults, appleIntelligenceAvailable: true).provider == .appleOnDevice)
+        #expect(Preferences(defaults: defaults, appleIntelligenceAvailable: false).provider == .openRouter)
+        // The default is not saved: it follows Apple Intelligence until the user selects a provider.
+        #expect(defaults.string(forKey: "provider") == nil)
+    }
+
+    @Test func savedProviderWinsOverTheNewUserDefault() throws {
+        let suite = "lexa.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        Preferences(defaults: defaults, appleIntelligenceAvailable: true).providerID = Provider.groq.id
+        #expect(Preferences(defaults: defaults, appleIntelligenceAvailable: true).provider == .groq)
+        Preferences(defaults: defaults, appleIntelligenceAvailable: false).providerID = Provider.openRouter.id
+        #expect(Preferences(defaults: defaults, appleIntelligenceAvailable: true).provider == .openRouter)
     }
 
     @Test func localSecretStoreRoundTripsWithOwnerOnlyPermissions() throws {

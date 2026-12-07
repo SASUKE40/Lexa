@@ -35,6 +35,10 @@ final class AppState {
     @ObservationIgnored private let hotKeys = HotKeyManager()
     @ObservationIgnored private lazy var panel = SuggestionPanelController(state: self)
     @ObservationIgnored private lazy var settingsWindow = SettingsWindowController(state: self)
+    @ObservationIgnored private lazy var setupWindow = SetupWindowController(state: self)
+    /// Set while the popup shows the sample text of the setup window. Then Replace gives the result
+    /// to the setup window, and Lexa does not paste into another app.
+    @ObservationIgnored private var sampleReplace: ((String) -> Void)?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var apiKeys: [String: String] = [:]
     /// True while a capture reads the selection. A capture takes a snapshot of the clipboard,
@@ -64,7 +68,7 @@ final class AppState {
         updater.setAutomatic(preferences.findUpdates)
         if !preferences.hasCompletedSetup {
             preferences.hasCompletedSetup = true
-            showSettings()
+            showSetup()
         }
         // Build the popup and find the CLI after launch, so the first shortcut press does not wait for them.
         Task {
@@ -75,6 +79,7 @@ final class AppState {
             }
         }
         #if DEBUG
+        if CommandLine.arguments.contains("--setup") { showSetup() }
         if let index = CommandLine.arguments.firstIndex(of: "--demo") {
             let next = CommandLine.arguments.dropFirst(index + 1).first.flatMap { $0.hasPrefix("--") ? nil : $0 }
             let text = next ?? "Their going to the libary tomorow, and they wants me to come to."
@@ -217,8 +222,26 @@ final class AppState {
     func replace() {
         guard phase == .done, !isUnchanged else { return }
         let text = result
+        let sampleReplace = sampleReplace
         closePanel()
-        Task { await bridge.replaceSelection(with: text) }
+        if let sampleReplace {
+            sampleReplace(text)
+        } else {
+            Task { await bridge.replaceSelection(with: text) }
+        }
+    }
+
+    /// Shows the popup for text from the setup window, with no selection in another app.
+    /// Accessibility is not necessary, so the user can try the provider before they give access.
+    func trySample(_ text: String, onReplace: @escaping (String) -> Void) {
+        guard !isCapturing, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        task?.cancel()
+        reset(phase: .ready)
+        original = text
+        sampleReplace = onReplace
+        preconnect()
+        panel.show()
+        run(preferences.defaultAction)
     }
 
     func copyResult() {
@@ -244,6 +267,7 @@ final class AppState {
         lastUsage = nil
         clipboardCandidate = nil
         copied = false
+        sampleReplace = nil
     }
 
     // MARK: - Streaming
@@ -283,6 +307,25 @@ final class AppState {
     func showSettings(tab: SettingsTab? = nil) {
         closePanel()
         settingsWindow.show(tab: tab)
+    }
+
+    func showSetup() {
+        closePanel()
+        setupWindow.show()
+    }
+
+    /// True when the selected provider has what it needs for a request: a key, a sign-in, or nothing.
+    /// For a CLI provider Lexa cannot see the sign-in of the CLI, so the answer is true.
+    var providerIsReady: Bool {
+        switch provider.kind {
+        case .appleOnDevice:
+            AppleOnDeviceBackend.isAvailable
+        case .openAICompatible:
+            !provider.needsKey || !apiKey(for: provider).isEmpty
+                || (provider.signIn.contains(.nousPortal) && NousOAuth.isSignedIn)
+        case .claudeCLI, .codexCLI, .geminiCLI:
+            true
+        }
     }
 
     func findUpdates() {

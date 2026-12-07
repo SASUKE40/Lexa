@@ -15,7 +15,18 @@ You must have macOS 26 (or a newer version) and Xcode 26 (or a newer version). L
 | `make bump V=x.y.z` | Sets the version and increases the build number. |
 | `make release NOTES=notes.md` | Publishes the GitHub release and updates the Homebrew cask. |
 
-You can also open `Lexa.xcodeproj` in Xcode and press ⌘R. Debug builds accept `--demo ["some text"]`. This option opens the popup window with sample text.
+You can also open `Lexa.xcodeproj` in Xcode and press ⌘R. Debug builds accept `--demo ["some text"]`. This option opens the popup window with sample text. Debug builds also accept `--setup`, which opens the setup window.
+
+## First launch
+
+At the first launch, `AppState.start()` opens the setup window (`Lexa/UI/SetupView.swift`). To show it again, click **Set Up Lexa…** in the menu, start a Debug build with `--setup`, or delete the `hasCompletedSetup` value:
+
+```sh
+defaults delete com.sasuke40.lexa hasCompletedSetup
+```
+
+- A new user gets Apple Intelligence when `SystemLanguageModel` is available, and OpenRouter if not. Lexa does not save this default until the user selects a provider.
+- The "Try Lexa" step sends the sample text through `AppState.trySample`. Replace then gives the result to the setup window, and Lexa does not paste into another app. This step does not use Accessibility.
 
 ## Signing and Accessibility
 
